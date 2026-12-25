@@ -2,6 +2,7 @@ const messagesEl = document.getElementById("messages");
 const chatForm = document.getElementById("chatForm");
 const promptInput = document.getElementById("promptInput");
 const offlineToggle = document.getElementById("offlineToggle");
+const debugToolsToggle = document.getElementById("debugToolsToggle");
 const brainStatus = document.getElementById("brainStatus");
 const stopBtn = document.getElementById("stopBtn");
 const reloadBtn = document.getElementById("reloadBtn");
@@ -98,9 +99,14 @@ window.myagent.onEvent((ev) => {
     if (p.emergency_stop) addBubble("tool", "[Emergency Stop triggered via hotkey]");
     if (p.reloaded) addBubble("tool", "[Skills & Agents reloaded]");
   } else if (ev.type === "tool.call") {
-    addBubble("tool", `Calling ${p.tool} ${JSON.stringify(p.args || {})}`);
+    brainStatus.textContent = `Working: ${p.tool || "running action"}...`;
+    if (debugToolsToggle && debugToolsToggle.checked) {
+      addBubble("tool", `Calling ${p.tool} ${JSON.stringify(p.args || {})}`);
+    }
   } else if (ev.type === "tool.result") {
-    addBubble("tool", `[${p.ok ? "ok" : "denied/err"}] ${p.summary || ""}`);
+    if (debugToolsToggle && debugToolsToggle.checked) {
+      addBubble("tool", `[${p.ok ? "ok" : "denied/err"}] ${p.summary || ""}`);
+    }
   } else if (ev.type === "approval.request") {
     openApproval(p);
   } else if (ev.type === "token") {
