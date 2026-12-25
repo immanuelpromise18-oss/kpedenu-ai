@@ -3,15 +3,15 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "myagent-engine"
+name = "openskill-agent-engine"
 version = "0.1.0"
-description = "Offline-first cross-platform desktop AI agent engine"
+description = "Openskill Agent offline-first cross-platform desktop AI engine"
 requires-python = ">=3.11"
 dependencies = []
 
 [project.scripts]
-myagent-cli = "engine.cli:main"
-myagent-server = "engine.server:main"
+openskill-cli = "engine.cli:main"
+openskill-server = "engine.server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

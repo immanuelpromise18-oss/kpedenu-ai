@@ -1,5 +1,5 @@
 id: default
-name: MyAgent
+name: Openskill Agent
 model:
   provider: auto
   online_model: auto

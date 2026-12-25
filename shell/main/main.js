@@ -81,7 +81,7 @@ function createMainWindow() {
     minWidth: 760,
     minHeight: 540,
     backgroundColor: "#0b1020",
-    title: "MyAgent",
+    title: "Openskill Agent",
     webPreferences: {
       preload: path.join(__dirname, "..", "preload", "preload.js"),
       contextIsolation: true,

@@ -1,7 +1,7 @@
 {
-  "name": "myagent-shell",
+  "name": "openskill-agent-shell",
   "version": "0.1.0",
-  "description": "MyAgent cross-platform Electron desktop shell",
+  "description": "Openskill Agent cross-platform Electron desktop shell",
   "main": "main/main.js",
   "scripts": {
     "start": "electron .",
@@ -13,8 +13,8 @@
     "electron-builder": "^26.0.0"
   },
   "build": {
-    "appId": "com.myagent.desktop",
-    "productName": "MyAgent",
+    "appId": "com.openskill.agent",
+    "productName": "Openskill Agent",
     "asar": true,
     "files": [
       "main/**/*",

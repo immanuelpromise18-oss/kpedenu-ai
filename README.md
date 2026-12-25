@@ -1,6 +1,6 @@
-# MyAgent
+# Openskill Agent
 
-A free, self-hosted, offline-first cross-platform desktop AI partner (Windows, macOS, Linux) with a **Python 3.12+ agent engine**, **Electron + React shell** (M2), **OmniRoute + automatic offline Ollama failover**, **Sentinel approval safety**, **SQLite + FTS5 memory**, **progressive-disclosure `SKILL.md` skills**, **desktop hands** (M4), **voice & creative studio** (M5), and an **Agent Factory** (M6).
+A free, self-hosted, offline-first cross-platform desktop AI partner (Windows, macOS, Linux) with a **Python 3.12+ agent engine**, **Electron desktop shell** (M2), **OmniRoute + automatic offline Ollama failover**, **Sentinel approval safety**, **SQLite + FTS5 memory**, **progressive-disclosure `SKILL.md` skills**, **desktop hands** (M4), **voice & creative studio** (M5), and an **Agent Factory** (M6).
 
 ## Architecture Docs
 - [Locked-In Decisions](docs/DECISIONS.md)

@@ -31,7 +31,7 @@ async def run_cli(prefer_local: bool = False) -> None:
     loop = AgentLoop(config, router, memory, skills, tools, sentinel)
     session_id = memory.create_session(title="CLI Session")
 
-    print(f"MyAgent M1 CLI | workspace: {config.workspace_dir}")
+    print(f"Openskill Agent CLI | workspace: {config.workspace_dir}")
     print("Routing: OmniRoute (online) -> local Ollama (offline). Type 'exit' to quit.\n")
 
     async def emit(ev: Event) -> None:
@@ -41,7 +41,7 @@ async def run_cli(prefer_local: bool = False) -> None:
             status = "ok" if ev.payload["ok"] else "blocked/err"
             print(f"  [result:{status}] {ev.payload['summary'][:160]}")
         elif ev.type == "token":
-            print(f"\nMyAgent> {ev.payload['delta']}\n")
+            print(f"\nOpenskill Agent> {ev.payload['delta']}\n")
         elif ev.type == "status":
             print(f"  [brain] {ev.payload.get('provider')} ({ev.payload.get('model')})")
 

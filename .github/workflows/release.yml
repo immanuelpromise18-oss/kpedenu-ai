@@ -40,7 +40,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: myagent-${{ matrix.os }}
+          name: openskill-agent-${{ matrix.os }}
           path: |
             shell/dist/*.exe
             shell/dist/*.dmg
