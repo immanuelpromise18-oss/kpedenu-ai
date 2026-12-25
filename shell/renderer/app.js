@@ -6,6 +6,35 @@ const debugToolsToggle = document.getElementById("debugToolsToggle");
 const brainStatus = document.getElementById("brainStatus");
 const stopBtn = document.getElementById("stopBtn");
 const reloadBtn = document.getElementById("reloadBtn");
+const welcomeCard = document.getElementById("welcomeCard");
+const pickBuiltinBtn = document.getElementById("pickBuiltinBtn");
+const pickOllamaBtn = document.getElementById("pickOllamaBtn");
+const pickCloudBtn = document.getElementById("pickCloudBtn");
+
+function applyBrainChoice(choice) {
+  localStorage.setItem("openskill_brain_choice", choice);
+  if (welcomeCard) welcomeCard.classList.add("hidden");
+  if (choice === "builtin") {
+    offlineToggle.checked = true;
+    brainStatus.textContent = "Brain: Built-In Free Model (Offline-Ready)";
+    addBubble("assistant", "Built-In Brain selected! I'm ready to work offline with no Ollama or API key required. You can switch to Ollama or Cloud API anytime.");
+  } else if (choice === "ollama") {
+    offlineToggle.checked = true;
+    brainStatus.textContent = "Brain: Local Ollama (qwen3:1.7b)";
+    addBubble("assistant", "Local Ollama mode selected! Ready for offline tasks.");
+  } else {
+    offlineToggle.checked = false;
+    brainStatus.textContent = "Brain: Cloud API / OmniRoute → Built-In Fallback";
+    addBubble("assistant", "Cloud API / OmniRoute mode selected! I'll use your fast cloud model when online and automatically fail over to local models when offline.");
+  }
+}
+
+if (localStorage.getItem("openskill_brain_choice") && welcomeCard) {
+  welcomeCard.classList.add("hidden");
+}
+if (pickBuiltinBtn) pickBuiltinBtn.addEventListener("click", () => applyBrainChoice("builtin"));
+if (pickOllamaBtn) pickOllamaBtn.addEventListener("click", () => applyBrainChoice("ollama"));
+if (pickCloudBtn) pickCloudBtn.addEventListener("click", () => applyBrainChoice("cloud"));
 
 const approvalModal = document.getElementById("approvalModal");
 const approvalRisk = document.getElementById("approvalRisk");

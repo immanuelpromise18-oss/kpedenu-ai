@@ -146,3 +146,14 @@ textarea:focus { outline: 2px solid var(--accent); }
   font-size: 13px;
 }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+
+.welcome-card {
+  background: var(--surface);
+  border: 1px solid rgba(79, 140, 255, 0.35);
+  border-radius: 14px;
+  padding: 18px;
+  max-width: 640px;
+}
+.welcome-card h3 { margin: 0 0 8px 0; font-size: 16px; }
+.welcome-card.hidden { display: none; }
+.welcome-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

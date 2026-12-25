@@ -58,33 +58,43 @@ class EngineConfig:
         data_dir = Path(os.environ.get("MYAGENT_DATA_DIR", str(root / ".myagent_data"))).resolve()
         data_dir.mkdir(parents=True, exist_ok=True)
 
-        providers = [
-            # 1. Primary online router: OmniRoute (pools both Google accounts + free providers)
-            ProviderEndpoint(
-                name="omniroute",
-                base_url=os.environ.get("OMNIROUTE_BASE_URL", "http://127.0.0.1:20128/v1"),
-                model=os.environ.get("OMNIROUTE_MODEL", "auto"),
-                api_key_env="OMNIROUTE_API_KEY",
-                is_local=False,
-                timeout_s=15.0,
-            ),
-            # 2. Ultra-fast <2GB local CPU Ollama model (1.4 GB, responsive offline 6 AM - 7 PM)
-            ProviderEndpoint(
-                name="ollama-fast",
-                base_url=os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1"),
-                model=os.environ.get("OLLAMA_FAST_MODEL", "qwen3:1.7b"),
-                is_local=True,
-                timeout_s=120.0,
-            ),
-            # 3. Secondary local Ollama model
-            ProviderEndpoint(
-                name="ollama-coder",
-                base_url=os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1"),
-                model=os.environ.get("OLLAMA_CODER_MODEL", "qwen3.5:4b"),
-                is_local=True,
-                timeout_s=180.0,
-            ),
-        ]
+        has_cloud_key = bool(os.environ.get("OMNIROUTE_API_KEY", "").strip())
+
+        cloud_ep = ProviderEndpoint(
+            name="omniroute",
+            base_url=os.environ.get("OMNIROUTE_BASE_URL", "http://127.0.0.1:20128/v1"),
+            model=os.environ.get("OMNIROUTE_MODEL", "auto"),
+            api_key_env="OMNIROUTE_API_KEY",
+            is_local=False,
+            timeout_s=15.0,
+        )
+        embedded_ep = ProviderEndpoint(
+            name="embedded-brain",
+            base_url=os.environ.get("EMBEDDED_LLM_URL", "http://127.0.0.1:11435/v1"),
+            model=os.environ.get("EMBEDDED_LLM_MODEL", "qwen2.5-1.5b-instruct"),
+            is_local=True,
+            timeout_s=120.0,
+        )
+        ollama_fast_ep = ProviderEndpoint(
+            name="ollama-fast",
+            base_url=os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1"),
+            model=os.environ.get("OLLAMA_FAST_MODEL", "qwen3:1.7b"),
+            is_local=True,
+            timeout_s=120.0,
+        )
+        ollama_coder_ep = ProviderEndpoint(
+            name="ollama-coder",
+            base_url=os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1"),
+            model=os.environ.get("OLLAMA_CODER_MODEL", "qwen3.5:4b"),
+            is_local=True,
+            timeout_s=180.0,
+        )
+
+        # If user has NOT added an API key yet, Built-In Embedded Brain is FIRST!
+        if has_cloud_key:
+            providers = [cloud_ep, embedded_ep, ollama_fast_ep, ollama_coder_ep]
+        else:
+            providers = [embedded_ep, ollama_fast_ep, ollama_coder_ep, cloud_ep]
 
         return cls(
             repo_root=root,

@@ -42,7 +42,17 @@
         <button id="stopBtn" class="btn danger">Stop</button>
       </header>
 
-      <section id="messages" class="messages"></section>
+      <section id="messages" class="messages">
+        <div id="welcomeCard" class="welcome-card">
+          <h3>Welcome to Openskill Agent</h3>
+          <p class="muted">Would you like to continue using the Built-In Free Brain (no Ollama or API key needed), switch to local Ollama, or connect a Cloud API / OmniRoute?</p>
+          <div class="welcome-actions">
+            <button type="button" id="pickBuiltinBtn" class="btn primary">Use Built-In Brain (Free)</button>
+            <button type="button" id="pickOllamaBtn" class="btn secondary">Use Local Ollama</button>
+            <button type="button" id="pickCloudBtn" class="btn secondary">Use Cloud API / OmniRoute</button>
+          </div>
+        </div>
+      </section>
 
       <form id="chatForm" class="composer">
         <textarea id="promptInput" rows="2" placeholder="Ask Openskill Agent to plan, code, design, research, or run tools..."></textarea>
