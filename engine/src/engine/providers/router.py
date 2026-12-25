@@ -41,7 +41,7 @@ class ModelRouter:
         prefer_local: bool = False,
     ) -> ChatResponse:
         ordered = (
-            sorted(self.endpoints, key=lambda ep: (not ep.is_local, ep.name))
+            sorted(self.endpoints, key=lambda ep: not ep.is_local)
             if prefer_local
             else list(self.endpoints)
         )

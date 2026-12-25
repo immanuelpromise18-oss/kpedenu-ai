@@ -50,22 +50,23 @@ class EngineConfig:
                 model=os.environ.get("OMNIROUTE_MODEL", "auto"),
                 api_key_env="OMNIROUTE_API_KEY",
                 is_local=False,
-                timeout_s=20.0,
+                timeout_s=15.0,
             ),
-            # 2. Offline-first local Ollama fallback (6 AM - 7 PM daily offline window)
+            # 2. Fast local CPU Ollama model (responsive on 13 GB RAM / no-GPU laptop)
+            ProviderEndpoint(
+                name="ollama-fast",
+                base_url=os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1"),
+                model=os.environ.get("OLLAMA_FAST_MODEL", "qwen3.5:4b"),
+                is_local=True,
+                timeout_s=180.0,
+            ),
+            # 3. Larger local Ollama coding fallback
             ProviderEndpoint(
                 name="ollama-coder",
                 base_url=os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1"),
                 model=os.environ.get("OLLAMA_CODER_MODEL", "qwen2.5-coder:7b"),
                 is_local=True,
-                timeout_s=90.0,
-            ),
-            ProviderEndpoint(
-                name="ollama-general",
-                base_url=os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1"),
-                model=os.environ.get("OLLAMA_GENERAL_MODEL", "qwen3.5:9b"),
-                is_local=True,
-                timeout_s=90.0,
+                timeout_s=240.0,
             ),
         ]
 
