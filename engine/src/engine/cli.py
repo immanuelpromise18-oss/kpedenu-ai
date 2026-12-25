@@ -13,19 +13,23 @@ from engine.memory import MemoryStore
 from engine.protocol import Event
 from engine.providers import ModelRouter
 from engine.safety import ApprovalDecision, PolicyVerdict, SentinelPolicy
+from engine.scheduler import JobScheduler
 from engine.skills import SkillRegistry
 from engine.tools import ToolRegistry, register_builtin_tools
 from engine.tools.hands_and_factory import register_hands_and_factory_tools
+from engine.tools.voice_and_scheduler import register_voice_and_scheduler_tools
 
 
 async def run_cli(prefer_local: bool = False) -> None:
     config = EngineConfig.default()
     memory = MemoryStore(config.db_path, config.memory_dir)
+    scheduler = JobScheduler(config.db_path, memory)
     skills = SkillRegistry(config.skills_dir)
     factory = AgentFactory(config.agents_dir, config.skills_dir)
     tools = ToolRegistry()
     register_builtin_tools(tools, config.workspace_dir, memory, skills)
     register_hands_and_factory_tools(tools, factory, skills)
+    register_voice_and_scheduler_tools(tools, scheduler)
     sentinel = SentinelPolicy(config.workspace_dir)
     router = ModelRouter(config.providers)
     loop = AgentLoop(config, router, memory, skills, tools, sentinel)
