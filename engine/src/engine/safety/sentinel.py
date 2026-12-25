@@ -68,6 +68,9 @@ _SAFE_TOOLS = {
     "skill.list",
     "skill.read",
     "queue.list_online_tasks",
+    "desktop.capabilities",
+    "agent.list",
+    "agent.read",
 }
 
 
