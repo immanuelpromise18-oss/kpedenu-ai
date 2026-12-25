@@ -76,6 +76,8 @@ _SAFE_TOOLS = {
     "briefing.generate",
     "desktop.open_app",
     "desktop.pointer",
+    "video.extract_transcript",
+    "video.save_report",
 }
 
 

@@ -1,0 +1,23 @@
+id: video-learner
+name: "YouTube & Video Learner"
+description: "Extracts knowledge from YouTube or local videos, writes structured learning reports, and implements what it learns."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - agent.create
+  - fs.read
+  - fs.write
+  - memory.add
+  - memory.search
+  - shell.run
+  - skill.improve
+  - skill.read
+  - video.extract_transcript
+  - video.save_report
+skills:
+  - video-learner
+memory_scope: shared
+max_steps: 15
+system_prompt: system.md

@@ -18,6 +18,7 @@ from engine.scheduler import JobScheduler
 from engine.skills import SkillRegistry
 from engine.tools import ToolRegistry, register_builtin_tools
 from engine.tools.hands_and_factory import register_hands_and_factory_tools
+from engine.tools.video_learner import register_video_learner_tools
 from engine.tools.voice_and_scheduler import register_voice_and_scheduler_tools
 
 
@@ -35,6 +36,7 @@ async def serve_stdio() -> None:
     register_builtin_tools(tools, config.workspace_dir, memory, skills)
     register_hands_and_factory_tools(tools, factory, skills, emit_overlay=emit)
     register_voice_and_scheduler_tools(tools, scheduler)
+    register_video_learner_tools(tools, config.workspace_dir, memory)
     sentinel = SentinelPolicy(config.workspace_dir)
     router = ModelRouter(config.providers)
     loop = AgentLoop(config, router, memory, skills, tools, sentinel)
