@@ -68,12 +68,20 @@ reloadBtn.addEventListener("click", () => {
   window.myagent.reloadAgents();
 });
 
+promptInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    chatForm.requestSubmit();
+  }
+});
+
 chatForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = promptInput.value.trim();
   if (!text) return;
   promptInput.value = "";
   addBubble("user", text);
+  brainStatus.textContent = "Brain: Thinking...";
   await window.myagent.sendChat({
     session_id: sessionId,
     text,
@@ -85,6 +93,7 @@ window.myagent.onEvent((ev) => {
   if (ev.session_id) sessionId = ev.session_id;
   const p = ev.payload || {};
   if (ev.type === "status") {
+    if (p.thinking === true) brainStatus.textContent = "Brain: Thinking...";
     if (p.provider) brainStatus.textContent = `Brain: ${p.provider} (${p.model || ""})`;
     if (p.emergency_stop) addBubble("tool", "[Emergency Stop triggered via hotkey]");
     if (p.reloaded) addBubble("tool", "[Skills & Agents reloaded]");
@@ -97,6 +106,7 @@ window.myagent.onEvent((ev) => {
   } else if (ev.type === "token") {
     addBubble("assistant", p.delta || "");
   } else if (ev.type === "error") {
+    brainStatus.textContent = "Brain: Error (see chat)";
     addBubble("tool", `[error] ${p.reason || "Unknown error"}`);
   }
 });

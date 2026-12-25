@@ -91,7 +91,17 @@ async def serve_stdio() -> None:
             sid = ev.session_id or memory.create_session()
             text = str(ev.payload.get("text", ""))
             prefer_local = bool(ev.payload.get("prefer_local", False))
-            asyncio.create_task(loop.run_turn(sid, text, emit, request_approval, prefer_local=prefer_local))
+
+            async def _run_safe(session_id: str, prompt_text: str, local_only: bool) -> None:
+                await emit(Event("status", session_id, {"thinking": True}))
+                try:
+                    await loop.run_turn(session_id, prompt_text, emit, request_approval, prefer_local=local_only)
+                except Exception as exc:  # noqa: BLE001
+                    await emit(Event("error", session_id, {"reason": str(exc)}))
+                finally:
+                    await emit(Event("status", session_id, {"thinking": False}))
+
+            asyncio.create_task(_run_safe(sid, text, prefer_local))
 
 
 def main() -> None:
