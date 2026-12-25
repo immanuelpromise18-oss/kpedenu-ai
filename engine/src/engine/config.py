@@ -52,21 +52,21 @@ class EngineConfig:
                 is_local=False,
                 timeout_s=15.0,
             ),
-            # 2. Fast local CPU Ollama model (responsive on 13 GB RAM / no-GPU laptop)
+            # 2. Ultra-fast <2GB local CPU Ollama model (1.4 GB, responsive offline 6 AM - 7 PM)
             ProviderEndpoint(
                 name="ollama-fast",
                 base_url=os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1"),
-                model=os.environ.get("OLLAMA_FAST_MODEL", "qwen3.5:4b"),
+                model=os.environ.get("OLLAMA_FAST_MODEL", "qwen3:1.7b"),
                 is_local=True,
-                timeout_s=180.0,
+                timeout_s=120.0,
             ),
-            # 3. Larger local Ollama coding fallback
+            # 3. Secondary local Ollama model
             ProviderEndpoint(
                 name="ollama-coder",
                 base_url=os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1"),
-                model=os.environ.get("OLLAMA_CODER_MODEL", "qwen2.5-coder:7b"),
+                model=os.environ.get("OLLAMA_CODER_MODEL", "qwen3.5:4b"),
                 is_local=True,
-                timeout_s=240.0,
+                timeout_s=180.0,
             ),
         ]
 
