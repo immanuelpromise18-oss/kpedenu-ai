@@ -2,23 +2,76 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import shutil
+import subprocess
 from dataclasses import asdict
-from typing import Any
+from typing import Any, Awaitable, Callable
 
 from engine.desktop import detect_capabilities
 from engine.desktop.browser import BrowserHands
 from engine.factory import AgentFactory, AgentSpec
+from engine.protocol import Event
 from engine.skills import SkillRegistry
 from engine.tools.registry import ToolRegistry, ToolSpec
+
+_APP_ALIASES: dict[str, list[str]] = {
+    "chrome": ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"],
+    "google chrome": ["google-chrome", "google-chrome-stable", "chromium"],
+    "browser": ["google-chrome", "chromium", "firefox"],
+    "firefox": ["firefox"],
+    "terminal": ["gnome-terminal", "x-terminal-emulator", "konsole", "xfce4-terminal"],
+    "files": ["nautilus", "thunar", "dolphin"],
+    "code": ["code"],
+    "vscode": ["code"],
+    "calculator": ["gnome-calculator", "galculator"],
+}
 
 
 def register_hands_and_factory_tools(
     registry: ToolRegistry,
     factory: AgentFactory,
     skills: SkillRegistry,
+    emit_overlay: Callable[[Event], Awaitable[None]] | None = None,
 ) -> None:
     browser = BrowserHands()
+
+    async def _overlay(x: int | None, y: int | None, caption: str, clear: bool = False) -> None:
+        if emit_overlay is not None:
+            payload: dict[str, Any] = {"clear": True} if clear else {"x": x, "y": y, "caption": caption}
+            await emit_overlay(Event("overlay.update", "", payload))
+
+    async def desktop_open_app(args: dict[str, Any]) -> str:
+        raw_name = str(args["app_name"]).strip()
+        url = str(args.get("url") or "").strip()
+        candidates = _APP_ALIASES.get(raw_name.lower(), [raw_name.lower()])
+        binary = next((shutil.which(c) for c in candidates if shutil.which(c)), None)
+        if not binary:
+            return f"Error: Could not find '{raw_name}' installed on this computer (tried: {candidates})."
+
+        await _overlay(640, 360, f"Openskill Agent: Opening {raw_name}...")
+        cmd = [binary, url] if url else [binary]
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        await asyncio.sleep(1.5)
+        await _overlay(None, None, "", clear=True)
+        return f"Opened {raw_name} ({binary})" + (f" at {url}" if url else "")
+
+    async def desktop_pointer(args: dict[str, Any]) -> str:
+        x = int(args["x"])
+        y = int(args["y"])
+        caption = str(args.get("caption") or f"Moving cursor to ({x}, {y})")
+        await _overlay(x, y, caption)
+        # Also move real OS cursor on X11 when xdotool is present
+        xdotool = shutil.which("xdotool")
+        real_moved = False
+        if xdotool:
+            proc = await asyncio.create_subprocess_exec(xdotool, "mousemove", str(x), str(y))
+            await proc.wait()
+            real_moved = proc.returncode == 0
+        await asyncio.sleep(1.2)
+        await _overlay(None, None, "", clear=True)
+        return json.dumps({"ok": True, "x": x, "y": y, "caption": caption, "os_cursor_moved": real_moved})
 
     async def desktop_capabilities(_: dict[str, Any]) -> str:
         return json.dumps(asdict(detect_capabilities()), indent=2)
@@ -55,6 +108,33 @@ def register_hands_and_factory_tools(
         return json.dumps(created, indent=2)
 
     specs = [
+        ToolSpec(
+            "desktop.open_app",
+            "Open a desktop application (e.g., chrome, firefox, terminal, files, code, calculator) with a live visual overlay.",
+            {
+                "type": "object",
+                "properties": {
+                    "app_name": {"type": "string", "description": "App name like chrome, firefox, terminal, files, code"},
+                    "url": {"type": "string", "description": "Optional URL to open if launching a browser"},
+                },
+                "required": ["app_name"],
+            },
+            desktop_open_app,
+        ),
+        ToolSpec(
+            "desktop.pointer",
+            "Move the visible Openskill Agent cursor ring (and OS cursor on X11) to screen coordinates (x, y) with a live caption.",
+            {
+                "type": "object",
+                "properties": {
+                    "x": {"type": "integer"},
+                    "y": {"type": "integer"},
+                    "caption": {"type": "string"},
+                },
+                "required": ["x", "y"],
+            },
+            desktop_pointer,
+        ),
         ToolSpec(
             "desktop.capabilities",
             "Inspect OS, Wayland/X11 session type, and available desktop/browser hand capabilities.",

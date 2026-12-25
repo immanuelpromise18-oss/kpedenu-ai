@@ -28,18 +28,18 @@ async def serve_stdio() -> None:
     skills = SkillRegistry(config.skills_dir)
     factory = AgentFactory(config.agents_dir, config.skills_dir)
     tools = ToolRegistry()
+    async def emit(ev: Event) -> None:
+        sys.stdout.write(ev.to_json_line() + "\n")
+        sys.stdout.flush()
+
     register_builtin_tools(tools, config.workspace_dir, memory, skills)
-    register_hands_and_factory_tools(tools, factory, skills)
+    register_hands_and_factory_tools(tools, factory, skills, emit_overlay=emit)
     register_voice_and_scheduler_tools(tools, scheduler)
     sentinel = SentinelPolicy(config.workspace_dir)
     router = ModelRouter(config.providers)
     loop = AgentLoop(config, router, memory, skills, tools, sentinel)
 
     pending_approvals: dict[str, asyncio.Future[ApprovalDecision]] = {}
-
-    async def emit(ev: Event) -> None:
-        sys.stdout.write(ev.to_json_line() + "\n")
-        sys.stdout.flush()
 
     async def request_approval(tool: str, args: dict[str, Any], verdict: PolicyVerdict) -> ApprovalDecision:
         req_id = uuid.uuid4().hex[:10]

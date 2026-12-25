@@ -74,6 +74,8 @@ _SAFE_TOOLS = {
     "voice.capabilities",
     "job.list",
     "briefing.generate",
+    "desktop.open_app",
+    "desktop.pointer",
 }
 
 

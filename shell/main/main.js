@@ -32,7 +32,12 @@ function startEngine() {
     try {
       const event = JSON.parse(line);
       if (event.type === "overlay.update" && overlayWindow && !overlayWindow.isDestroyed()) {
-        overlayWindow.webContents.send("overlay:update", event.payload);
+        if (event.payload && event.payload.clear) {
+          overlayWindow.hide();
+        } else {
+          if (!overlayWindow.isVisible()) overlayWindow.showInactive();
+          overlayWindow.webContents.send("overlay:update", event.payload);
+        }
       }
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send("engine:event", event);

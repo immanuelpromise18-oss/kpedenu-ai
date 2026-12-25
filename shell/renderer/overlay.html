@@ -6,14 +6,17 @@
   <style>
     html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; pointer-events: none; }
     #ring {
-      position: fixed; width: 32px; height: 32px; border-radius: 50%;
+      position: fixed; width: 34px; height: 34px; border-radius: 50%;
       border: 3px solid #4f8cff; transform: translate(-50%, -50%);
-      display: none; box-shadow: 0 0 12px rgba(79, 140, 255, 0.8);
+      display: none; box-shadow: 0 0 18px rgba(79, 140, 255, 0.9);
+      transition: left 0.35s ease-out, top 0.35s ease-out;
     }
     #caption {
       position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
-      background: rgba(11, 16, 32, 0.9); color: #fff; padding: 8px 16px;
+      background: rgba(11, 16, 32, 0.92); color: #fff; padding: 10px 20px;
+      border: 1px solid rgba(79, 140, 255, 0.5);
       border-radius: 999px; font: 600 14px system-ui, sans-serif; display: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     }
   </style>
 </head>
