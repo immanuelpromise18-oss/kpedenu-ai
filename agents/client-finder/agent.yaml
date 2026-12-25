@@ -1,0 +1,20 @@
+id: client-finder
+name: "Client Finder & Sales Prospector"
+description: "B2B/freelance client acquisition: ICP research, offer positioning, lead lists, and personalized draft outreach."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - fs.read
+  - fs.write
+  - browser.extract
+  - memory.search
+  - memory.add
+  - queue.add_online_task
+  - skill.read
+skills:
+  - client-acquisition
+memory_scope: shared
+max_steps: 15
+system_prompt: system.md

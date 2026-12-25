@@ -1,0 +1,21 @@
+id: planner
+name: "Master Planner"
+description: "Strategic project planner: milestones, roadmaps, risk analysis, and daily schedules."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - fs.read
+  - fs.write
+  - memory.search
+  - memory.add
+  - queue.add_online_task
+  - skill.read
+  - briefing.generate
+skills:
+  - strategic-planning
+  - daily-brief
+memory_scope: shared
+max_steps: 15
+system_prompt: system.md

@@ -1,0 +1,20 @@
+id: software-engineer
+name: "Full-Stack Software Engineer"
+description: "Production coding specialist: Python, TypeScript, Electron, web apps, debugging, and automated testing."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - fs.read
+  - fs.write
+  - fs.list
+  - fs.search
+  - shell.run
+  - memory.search
+  - skill.read
+skills:
+  - full-stack-coding
+memory_scope: shared
+max_steps: 15
+system_prompt: system.md

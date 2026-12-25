@@ -1,0 +1,19 @@
+id: security-expert
+name: "Cybersecurity Expert"
+description: "Defensive security auditor: threat modeling, secret-leak checks, code hardening, and safe architecture."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - fs.read
+  - fs.list
+  - fs.search
+  - shell.run
+  - memory.search
+  - skill.read
+skills:
+  - security-audit
+memory_scope: agent
+max_steps: 15
+system_prompt: system.md

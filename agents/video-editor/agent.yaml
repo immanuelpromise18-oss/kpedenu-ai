@@ -1,0 +1,21 @@
+id: video-editor
+name: "Video Editor & Producer"
+description: "Broadcast video producer: realistic scripting, zero-cutoff pacing, ffmpeg editing, audio mastering, and studio workflows."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - fs.read
+  - fs.write
+  - fs.list
+  - shell.run
+  - memory.search
+  - memory.add
+  - queue.add_online_task
+  - skill.read
+skills:
+  - video-producer
+memory_scope: shared
+max_steps: 15
+system_prompt: system.md

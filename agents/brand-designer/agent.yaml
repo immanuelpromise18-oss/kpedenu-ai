@@ -1,0 +1,19 @@
+id: brand-designer
+name: "Brand & Visual Designer"
+description: "Visual designer: thumbnails, posters, brand kits, UI mockups, and polished PDFs via HTML/SVG/CSS."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - fs.read
+  - fs.write
+  - fs.list
+  - shell.run
+  - memory.search
+  - skill.read
+skills:
+  - design-studio
+memory_scope: shared
+max_steps: 15
+system_prompt: system.md

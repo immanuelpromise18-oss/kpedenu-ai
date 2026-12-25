@@ -1,0 +1,20 @@
+id: research-analyst
+name: "Deep Research Analyst"
+description: "Fact-checked research specialist: competitor comparisons, market insights, and cited executive briefs."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - fs.read
+  - fs.write
+  - browser.extract
+  - memory.search
+  - memory.add
+  - queue.add_online_task
+  - skill.read
+skills:
+  - deep-research
+memory_scope: shared
+max_steps: 15
+system_prompt: system.md
