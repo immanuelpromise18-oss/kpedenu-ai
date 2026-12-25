@@ -1,0 +1,42 @@
+{
+  "name": "myagent-shell",
+  "version": "0.1.0",
+  "description": "MyAgent cross-platform Electron desktop shell",
+  "main": "main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.myagent.desktop",
+    "productName": "MyAgent",
+    "asar": true,
+    "files": [
+      "main/**/*",
+      "preload/**/*",
+      "renderer/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      { "from": "../engine/src", "to": "engine/src" },
+      { "from": "../agents", "to": "agents" },
+      { "from": "../skills", "to": "skills" },
+      { "from": "../memory", "to": "memory" }
+    ],
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Utility"
+    },
+    "win": {
+      "target": ["nsis"]
+    },
+    "mac": {
+      "target": ["dmg"]
+    }
+  }
+}

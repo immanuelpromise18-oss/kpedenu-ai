@@ -1,0 +1,23 @@
+id: default
+name: MyAgent
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - fs.read
+  - fs.write
+  - fs.list
+  - fs.search
+  - shell.run
+  - memory.search
+  - memory.add
+  - queue.add_online_task
+  - queue.list_online_tasks
+  - skill.list
+  - skill.read
+skills:
+  - daily-brief
+memory_scope: shared
+max_steps: 20
+system_prompt: system.md

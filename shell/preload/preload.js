@@ -1,0 +1,18 @@
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("myagent", {
+  sendChat: (payload) => ipcRenderer.invoke("engine:sendChat", payload),
+  resolveApproval: (payload) => ipcRenderer.invoke("engine:resolveApproval", payload),
+  cancel: (session_id) => ipcRenderer.invoke("engine:cancel", { session_id }),
+  reloadAgents: () => ipcRenderer.invoke("engine:reload"),
+  onEvent: (callback) => {
+    const listener = (_ev, data) => callback(data);
+    ipcRenderer.on("engine:event", listener);
+    return () => ipcRenderer.removeListener("engine:event", listener);
+  },
+  onOverlayUpdate: (callback) => {
+    const listener = (_ev, data) => callback(data);
+    ipcRenderer.on("overlay:update", listener);
+    return () => ipcRenderer.removeListener("overlay:update", listener);
+  },
+});

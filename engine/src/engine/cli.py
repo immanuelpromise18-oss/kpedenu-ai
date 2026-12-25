@@ -1,0 +1,80 @@
+"""Interactive CLI harness for MyAgent M1 (offline-first with Sentinel approvals)."""
+
+from __future__ import annotations
+
+import asyncio
+import sys
+from typing import Any
+
+from engine.config import EngineConfig
+from engine.loop import AgentLoop
+from engine.memory import MemoryStore
+from engine.protocol import Event
+from engine.providers import ModelRouter
+from engine.safety import ApprovalDecision, PolicyVerdict, SentinelPolicy
+from engine.skills import SkillRegistry
+from engine.tools import ToolRegistry, register_builtin_tools
+
+
+async def run_cli(prefer_local: bool = False) -> None:
+    config = EngineConfig.default()
+    memory = MemoryStore(config.db_path, config.memory_dir)
+    skills = SkillRegistry(config.skills_dir)
+    tools = ToolRegistry()
+    register_builtin_tools(tools, config.workspace_dir, memory, skills)
+    sentinel = SentinelPolicy(config.workspace_dir)
+    router = ModelRouter(config.providers)
+    loop = AgentLoop(config, router, memory, skills, tools, sentinel)
+    session_id = memory.create_session(title="CLI Session")
+
+    print(f"MyAgent M1 CLI | workspace: {config.workspace_dir}")
+    print("Routing: OmniRoute (online) -> local Ollama (offline). Type 'exit' to quit.\n")
+
+    async def emit(ev: Event) -> None:
+        if ev.type == "tool.call":
+            print(f"  [tool] {ev.payload['tool']} {ev.payload['args']}")
+        elif ev.type == "tool.result":
+            status = "ok" if ev.payload["ok"] else "blocked/err"
+            print(f"  [result:{status}] {ev.payload['summary'][:160]}")
+        elif ev.type == "token":
+            print(f"\nMyAgent> {ev.payload['delta']}\n")
+        elif ev.type == "status":
+            print(f"  [brain] {ev.payload.get('provider')} ({ev.payload.get('model')})")
+
+    async def request_approval(tool: str, args: dict[str, Any], verdict: PolicyVerdict) -> ApprovalDecision:
+        print(f"\n[SENTINEL APPROVAL | risk={verdict.risk.value}] {tool}")
+        print(f"  Target: {verdict.target_summary}")
+        print(f"  Reason: {verdict.reason}")
+        ans = await asyncio.to_thread(input, "  Allow? [y/N/always]: ")
+        ans = ans.strip().lower()
+        if ans == "always":
+            return ApprovalDecision.ALWAYS
+        if ans in ("y", "yes", "allow"):
+            return ApprovalDecision.ALLOW
+        return ApprovalDecision.DENY
+
+    try:
+        while True:
+            try:
+                user_text = await asyncio.to_thread(input, "You> ")
+            except EOFError:
+                break
+            if user_text.strip().lower() in ("exit", "quit"):
+                break
+            if not user_text.strip():
+                continue
+            try:
+                await loop.run_turn(session_id, user_text, emit, request_approval, prefer_local=prefer_local)
+            except Exception as exc:  # noqa: BLE001
+                print(f"\n[Error] {exc}\n")
+    finally:
+        memory.close()
+
+
+def main() -> None:
+    prefer_local = "--offline" in sys.argv
+    asyncio.run(run_cli(prefer_local=prefer_local))
+
+
+if __name__ == "__main__":
+    main()

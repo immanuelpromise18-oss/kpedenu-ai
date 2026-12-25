@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>MyAgent Overlay</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; pointer-events: none; }
+    #ring {
+      position: fixed; width: 32px; height: 32px; border-radius: 50%;
+      border: 3px solid #4f8cff; transform: translate(-50%, -50%);
+      display: none; box-shadow: 0 0 12px rgba(79, 140, 255, 0.8);
+    }
+    #caption {
+      position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+      background: rgba(11, 16, 32, 0.9); color: #fff; padding: 8px 16px;
+      border-radius: 999px; font: 600 14px system-ui, sans-serif; display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="ring"></div>
+  <div id="caption"></div>
+  <script>
+    const ring = document.getElementById("ring");
+    const caption = document.getElementById("caption");
+    window.myagent.onOverlayUpdate((p) => {
+      if (p.x != null && p.y != null) {
+        ring.style.left = `${p.x}px`;
+        ring.style.top = `${p.y}px`;
+        ring.style.display = "block";
+      } else {
+        ring.style.display = "none";
+      }
+      if (p.caption) {
+        caption.textContent = p.caption;
+        caption.style.display = "block";
+      } else {
+        caption.style.display = "none";
+      }
+    });
+  </script>
+</body>
+</html>

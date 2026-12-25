@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self';" />
+  <title>MyAgent</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">M</div>
+        <div>
+          <h1>MyAgent</h1>
+          <span class="subtitle">Offline-First AI Partner</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <label class="toggle-row">
+          <input type="checkbox" id="offlineToggle" />
+          <span>Offline Mode (Local Ollama)</span>
+        </label>
+        <div class="status-pill" id="brainStatus">Brain: OmniRoute → Ollama</div>
+      </div>
+
+      <div class="panel">
+        <h2>Shortcuts</h2>
+        <div class="hint">Emergency Stop: <kbd>Ctrl+Shift+Esc</kbd></div>
+        <button id="reloadBtn" class="btn secondary">Reload Skills &amp; Agents</button>
+      </div>
+    </aside>
+
+    <main class="chat-area">
+      <header class="topbar">
+        <div class="topbar-title">Workspace Session</div>
+        <button id="stopBtn" class="btn danger">Stop</button>
+      </header>
+
+      <section id="messages" class="messages"></section>
+
+      <form id="chatForm" class="composer">
+        <textarea id="promptInput" rows="2" placeholder="Ask MyAgent to plan, code, design, research, or run tools..."></textarea>
+        <button type="submit" class="btn primary">Send</button>
+      </form>
+    </main>
+  </div>
+
+  <!-- Sentinel Approval Modal (default focus always on Deny) -->
+  <div id="approvalModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="badge warn" id="approvalRisk">APPROVAL REQUIRED</span>
+        <span id="approvalCountdown" class="countdown">24s</span>
+      </div>
+      <h3 id="approvalTool">Tool Action</h3>
+      <p id="approvalReason" class="muted"></p>
+      <pre id="approvalTarget" class="code-box"></pre>
+      <div class="modal-actions">
+        <button id="denyBtn" class="btn secondary">Don't allow</button>
+        <button id="allowBtn" class="btn primary">Allow</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

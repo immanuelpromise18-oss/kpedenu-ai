@@ -1,0 +1,94 @@
+"""JSON-lines stdio server for Electron shell <-> Python engine communication."""
+
+from __future__ import annotations
+
+import asyncio
+import sys
+import uuid
+from typing import Any
+
+from engine.config import EngineConfig
+from engine.loop import AgentLoop
+from engine.memory import MemoryStore
+from engine.protocol import Event
+from engine.providers import ModelRouter
+from engine.safety import ApprovalDecision, PolicyVerdict, SentinelPolicy
+from engine.skills import SkillRegistry
+from engine.tools import ToolRegistry, register_builtin_tools
+
+
+async def serve_stdio() -> None:
+    config = EngineConfig.default()
+    memory = MemoryStore(config.db_path, config.memory_dir)
+    skills = SkillRegistry(config.skills_dir)
+    tools = ToolRegistry()
+    register_builtin_tools(tools, config.workspace_dir, memory, skills)
+    sentinel = SentinelPolicy(config.workspace_dir)
+    router = ModelRouter(config.providers)
+    loop = AgentLoop(config, router, memory, skills, tools, sentinel)
+
+    pending_approvals: dict[str, asyncio.Future[ApprovalDecision]] = {}
+
+    async def emit(ev: Event) -> None:
+        sys.stdout.write(ev.to_json_line() + "\n")
+        sys.stdout.flush()
+
+    async def request_approval(tool: str, args: dict[str, Any], verdict: PolicyVerdict) -> ApprovalDecision:
+        req_id = uuid.uuid4().hex[:10]
+        fut: asyncio.Future[ApprovalDecision] = asyncio.get_running_loop().create_future()
+        pending_approvals[req_id] = fut
+        await emit(
+            Event(
+                "approval.request",
+                "",
+                {
+                    "request_id": req_id,
+                    "tool": tool,
+                    "target": verdict.target_summary,
+                    "risk": verdict.risk.value,
+                    "reason": verdict.reason,
+                    "allow_voice_approval": verdict.allow_voice_approval,
+                },
+            )
+        )
+        try:
+            return await fut
+        finally:
+            pending_approvals.pop(req_id, None)
+
+    reader = asyncio.StreamReader()
+    protocol = asyncio.StreamReaderProtocol(reader)
+    await asyncio.get_running_loop().connect_read_pipe(lambda: protocol, sys.stdin)
+
+    while True:
+        raw = await reader.readline()
+        if not raw:
+            break
+        line = raw.decode("utf-8", errors="replace").strip()
+        if not line:
+            continue
+        ev = Event.from_json_line(line)
+        if ev.type == "approval.resolve":
+            req_id = str(ev.payload.get("request_id", ""))
+            decision_str = str(ev.payload.get("decision", "deny")).lower()
+            fut = pending_approvals.get(req_id)
+            if fut and not fut.done():
+                fut.set_result(ApprovalDecision(decision_str))
+        elif ev.type == "session.cancel":
+            loop.cancel()
+        elif ev.type == "agent.reload":
+            skills.reload()
+            await emit(Event("status", ev.session_id, {"reloaded": True}))
+        elif ev.type == "chat.send":
+            sid = ev.session_id or memory.create_session()
+            text = str(ev.payload.get("text", ""))
+            prefer_local = bool(ev.payload.get("prefer_local", False))
+            asyncio.create_task(loop.run_turn(sid, text, emit, request_approval, prefer_local=prefer_local))
+
+
+def main() -> None:
+    asyncio.run(serve_stdio())
+
+
+if __name__ == "__main__":
+    main()

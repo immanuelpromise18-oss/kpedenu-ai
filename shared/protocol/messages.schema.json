@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MyAgent Engine <-> Shell JSON-Lines Protocol",
+  "type": "object",
+  "required": ["type"],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "chat.send",
+        "approval.resolve",
+        "session.cancel",
+        "agent.reload",
+        "token",
+        "plan.update",
+        "tool.call",
+        "tool.result",
+        "approval.request",
+        "agent.created",
+        "overlay.update",
+        "status",
+        "done",
+        "error"
+      ]
+    },
+    "session_id": { "type": "string" },
+    "payload": { "type": "object" }
+  }
+}

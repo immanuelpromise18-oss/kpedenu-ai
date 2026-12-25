@@ -1,0 +1,21 @@
+# MyAgent
+
+A free, self-hosted, offline-first cross-platform desktop AI partner (Windows, macOS, Linux) with a **Python 3.12+ agent engine**, **Electron + React shell** (M2), **OmniRoute + automatic offline Ollama failover**, **Sentinel approval safety**, **SQLite + FTS5 memory**, **progressive-disclosure `SKILL.md` skills**, **desktop hands** (M4), **voice & creative studio** (M5), and an **Agent Factory** (M6).
+
+## Architecture Docs
+- [Locked-In Decisions](docs/DECISIONS.md)
+- [Phase 0 Research Plan](docs/PHASE0_RESEARCH_PLAN.md)
+- [Phase 0 Synthesis (Borrow vs. Reject)](docs/research/SYNTHESIS.md)
+
+## Quick Start (M1 CLI Engine — Zero External Dependencies)
+
+```bash
+cd engine
+PYTHONPATH=src python3 -m engine.cli
+```
+
+Run tests (100% offline):
+```bash
+cd engine
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+```

@@ -1,0 +1,30 @@
+# Secrets & local runtime state (NEVER commit)
+.env
+.env.*
+*.key
+*.pem
+*.db
+*.db-wal
+*.db-shm
+config.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+
+# Node / Electron
+node_modules/
+shell/dist/
+shell/out/
+shell/release/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+*.log
