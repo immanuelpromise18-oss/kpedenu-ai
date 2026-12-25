@@ -107,6 +107,22 @@ def register_builtin_tools(
     async def skill_read(args: dict[str, Any]) -> str:
         return skills.read_skill(str(args["name"]))
 
+    async def skill_improve(args: dict[str, Any]) -> str:
+        name = str(args["name"]).strip()
+        lesson = str(args["improvement"]).strip()
+        meta = skills._skills.get(name)  # noqa: SLF001
+        if not meta:
+            return f"Error: unknown skill '{name}'"
+        existing = meta.path.read_text(encoding="utf-8").rstrip()
+        section = "\n\n## Learned Improvements\n"
+        if "## Learned Improvements" in existing:
+            updated = existing + f"\n- {lesson}\n"
+        else:
+            updated = existing + section + f"- {lesson}\n"
+        meta.path.write_text(updated, encoding="utf-8")
+        skills.reload()
+        return f"Upgraded skill '{name}' with learned improvement."
+
     specs = [
         ToolSpec("fs.read", "Read a UTF-8 text file.", {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}, fs_read),
         ToolSpec("fs.write", "Write a UTF-8 text file.", {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}, fs_write),
@@ -119,6 +135,19 @@ def register_builtin_tools(
         ToolSpec("queue.list_online_tasks", "List tasks waiting in the offline-to-online queue.", {"type": "object", "properties": {"status": {"type": "string"}}}, queue_list),
         ToolSpec("skill.list", "List available skills.", {"type": "object", "properties": {}}, skill_list),
         ToolSpec("skill.read", "Load the full SKILL.md instructions for a named skill.", {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}, skill_read),
+        ToolSpec(
+            "skill.improve",
+            "Append a verified learned improvement or pitfall to an existing SKILL.md so future runs perform better.",
+            {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "Existing skill name"},
+                    "improvement": {"type": "string", "description": "Concrete lesson or refined step learned"},
+                },
+                "required": ["name", "improvement"],
+            },
+            skill_improve,
+        ),
     ]
     for spec in specs:
         registry.register(spec)
