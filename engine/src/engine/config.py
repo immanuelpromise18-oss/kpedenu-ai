@@ -23,6 +23,21 @@ class ProviderEndpoint:
         return os.environ.get(self.api_key_env, "") or "local"
 
 
+def _load_dotenv(env_path: Path) -> None:
+    """Load simple KEY=VALUE pairs from repo .env without overriding existing env vars."""
+    if not env_path.is_file():
+        return
+    for raw in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip()
+        v = v.strip().strip('"').strip("'")
+        if k and k not in os.environ:
+            os.environ[k] = v
+
+
 @dataclass
 class EngineConfig:
     repo_root: Path
@@ -38,6 +53,7 @@ class EngineConfig:
     @classmethod
     def default(cls, repo_root: Path | None = None, workspace_dir: Path | None = None) -> "EngineConfig":
         root = (repo_root or Path(__file__).resolve().parents[3]).resolve()
+        _load_dotenv(root / ".env")
         ws = (workspace_dir or root).resolve()
         data_dir = Path(os.environ.get("MYAGENT_DATA_DIR", str(root / ".myagent_data"))).resolve()
         data_dir.mkdir(parents=True, exist_ok=True)
