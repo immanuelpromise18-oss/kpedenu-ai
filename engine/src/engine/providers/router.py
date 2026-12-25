@@ -69,6 +69,10 @@ class ModelRouter:
             "messages": messages,
             "stream": False,
         }
+        if ep.is_local:
+            # Keep local CPU RAM lean (4K context instead of 32K) and avoid slow hidden think loops
+            body["options"] = {"num_ctx": 4096}
+            body["think"] = False
         if tools:
             body["tools"] = tools
             body["tool_choice"] = "auto"
