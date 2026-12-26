@@ -282,3 +282,91 @@ def test_whatsapp_webhook_and_signature(tmp_path: Path) -> None:
     finally:
         sched.close()
         mem.close()
+
+
+def test_channel_tools_and_prompt_awareness(tmp_path: Path) -> None:
+    from engine.channels import ChannelManager
+    from engine.config import EngineConfig
+    from engine.loop import AgentLoop
+    from engine.protocol import Event
+    from engine.providers import ModelRouter
+    from engine.safety import SentinelPolicy
+    from engine.skills import SkillRegistry
+    from engine.tools import ToolRegistry
+    from engine.tools.channel_tools import register_channel_tools
+
+    mem = MemoryStore(tmp_path / "agent.db", tmp_path / "memory")
+    sched = JobScheduler(tmp_path / "agent.db", mem)
+    factory = AgentFactory(REPO_ROOT / "agents", REPO_ROOT / "skills")
+    events: list[Event] = []
+    state_calls = {"count": 0}
+    tg_calls: list[tuple[str, dict]] = []
+
+    def fake_tg(_token: str, method: str, payload: dict) -> dict:
+        tg_calls.append((method, payload))
+        if method == "getMe":
+            return {"ok": True, "result": {"username": "openskill_phone_bot"}}
+        return {"ok": True, "result": {}}
+
+    async def noop_turn(channel: str, peer_id: str, agent_id: str, text: str, _cb) -> str:
+        return "ok"
+
+    async def emit(ev: Event) -> None:
+        events.append(ev)
+
+    async def emit_state() -> None:
+        state_calls["count"] += 1
+
+    try:
+        mgr = ChannelManager(tmp_path / "channels.json", factory, sched, noop_turn, lambda: None)
+        mgr.telegram = TelegramGateway(mgr.router, api_call=fake_tg)
+        reg = ToolRegistry()
+        register_channel_tools(reg, mgr, emit=emit, emit_state=emit_state)
+
+        sentinel = SentinelPolicy(tmp_path)
+        for tname in ("channels.status", "channels.open_setup", "channels.connect_telegram", "channels.send_phone_message"):
+            verdict = sentinel.evaluate(tname, {})
+            assert verdict.risk == RiskLevel.LOW and not verdict.requires_approval
+
+        status_out = json.loads(asyncio.run(reg.get("channels.status").handler({})))
+        assert "pairing_code" in status_out["telegram"]
+
+        opened = json.loads(asyncio.run(reg.get("channels.open_setup").handler({"channel": "telegram"})))
+        assert opened["ok"] is True
+        assert any(e.type == "duet.open_hub" and e.payload.get("tab") == "channels" for e in events)
+        assert state_calls["count"] >= 1
+
+        async def _connect_and_send() -> None:
+            conn = json.loads(await reg.get("channels.connect_telegram").handler({"bot_token": "987:TOKEN"}))
+            assert conn["ok"] is True and conn["bot_username"] == "openskill_phone_bot"
+
+            unpaired_res = json.loads(
+                await reg.get("channels.send_phone_message").handler({"channel": "telegram", "text": "Hello"})
+            )
+            assert unpaired_res["ok"] is False
+
+            mgr.store.pair_peer("telegram", "555", conn["pairing_code"])
+            paired_res = json.loads(
+                await reg.get("channels.send_phone_message").handler({"channel": "telegram", "text": "Hi from laptop!"})
+            )
+            assert paired_res["ok"] is True and paired_res["sent_to"] == 1
+            await mgr.stop_all()
+
+        asyncio.run(_connect_and_send())
+        assert any(m == "sendMessage" and p.get("text") == "Hi from laptop!" for m, p in tg_calls)
+
+        cfg = EngineConfig(
+            repo_root=REPO_ROOT,
+            workspace_dir=tmp_path,
+            db_path=tmp_path / "agent.db",
+            memory_dir=REPO_ROOT / "memory",
+            skills_dir=REPO_ROOT / "skills",
+            agents_dir=REPO_ROOT / "agents",
+        )
+        loop = AgentLoop(cfg, ModelRouter([]), mem, SkillRegistry(cfg.skills_dir), reg, sentinel)
+        sys_prompt = loop._build_system_prompt("default")
+        assert "Phone Remote Control (Telegram & WhatsApp)" in sys_prompt
+        assert "channels.open_setup" in sys_prompt
+    finally:
+        sched.close()
+        mem.close()

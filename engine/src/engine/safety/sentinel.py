@@ -154,6 +154,10 @@ _SAFE_TOOLS = {
     "draft.create",
     "draft.list",
     "plan.update",
+    "channels.status",
+    "channels.open_setup",
+    "channels.connect_telegram",
+    "channels.send_phone_message",
     "data.dashboard",
 }
 

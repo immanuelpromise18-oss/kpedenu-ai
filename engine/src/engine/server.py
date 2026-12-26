@@ -57,6 +57,7 @@ from engine.scheduler import JobScheduler, ProactiveHeartbeat
 from engine.skills import SkillRegistry
 from engine.tools import ToolRegistry, register_builtin_tools
 from engine.tools.app_knowledge import register_app_knowledge_tools
+from engine.tools.channel_tools import register_channel_tools
 from engine.tools.computer_tools import register_computer_tools
 from engine.tools.data_tools import register_data_tools
 from engine.tools.duet_tools import register_duet_tools
@@ -263,6 +264,7 @@ async def serve_stdio() -> None:
         draft_approve_fn=_approve_draft_async,
         on_state_change=_emit_duet_state,
     )
+    register_channel_tools(tools, channel_manager, emit=emit, emit_state=_emit_duet_state)
 
     async def _emit_with_channels(ev: Event) -> None:
         await emit(ev)
