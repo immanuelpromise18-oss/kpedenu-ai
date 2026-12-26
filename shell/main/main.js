@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, globalShortcut, ipcMain, screen } = require("electron");
+const { app, BrowserWindow, dialog, globalShortcut, ipcMain, screen, session } = require("electron");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -301,7 +301,22 @@ ipcMain.handle("computer:runUserCommand", (_ev, { command }) => {
   return { ok: true };
 });
 
+ipcMain.handle("voice:transcribe", (_ev, { audio_b64, mime_type }) => {
+  sendToEngine({
+    type: "voice.transcribe",
+    session_id: "",
+    payload: { audio_b64: String(audio_b64 || ""), mime_type: String(mime_type || "audio/webm") },
+  });
+  return { ok: true };
+});
+
 app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    callback(permission === "media" || permission === "audioCapture");
+  });
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
+    return permission === "media" || permission === "audioCapture";
+  });
   createMainWindow();
   createOverlayWindow();
   startEngine();

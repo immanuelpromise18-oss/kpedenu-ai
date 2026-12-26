@@ -26,6 +26,8 @@
         "project.open",
         "project.state",
         "voice.audio",
+        "voice.transcribe",
+        "voice.transcript",
         "voice.speak_request",
         "status",
         "done",

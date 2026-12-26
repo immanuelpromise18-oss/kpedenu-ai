@@ -165,6 +165,17 @@ async def serve_stdio() -> None:
                 await emit(Event("status", ev.session_id, {"reloaded": True, "agents": factory.list_agents()}))
             elif ev.type == "computer.user_command":
                 asyncio.create_task(computer.run_terminal(str(ev.payload.get("command", ""))))
+            elif ev.type == "voice.transcribe":
+                audio_b64 = str(ev.payload.get("audio_b64") or "")
+                mime_type = str(ev.payload.get("mime_type") or "audio/webm")
+                sess_id = ev.session_id
+
+                async def _do_transcribe(b64: str, mime: str, target_sid: str) -> None:
+                    api_key = os.environ.get("OMNIROUTE_API_KEY", "").strip()
+                    res = await voice_engine.transcribe_human_audio(b64, mime, api_key)
+                    await emit(Event("voice.transcript", target_sid, res))
+
+                asyncio.create_task(_do_transcribe(audio_b64, mime_type, sess_id))
             elif ev.type == "project.get_state":
                 state = memory.get_last_state()
                 if state["active_project"]:

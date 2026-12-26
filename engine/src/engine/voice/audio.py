@@ -8,6 +8,8 @@ import io
 import json
 import re
 import shutil
+import tempfile
+import urllib.error
 import urllib.request
 import wave
 from dataclasses import dataclass
@@ -192,3 +194,111 @@ class LocalVoiceEngine:
             }
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "text": spoken, "error": str(exc)}
+
+    STT_MODELS = (
+        "gemini-3.1-flash-lite",
+        "gemini-flash-lite-latest",
+        "gemini-3.5-flash-lite",
+    )
+
+    async def transcribe_human_audio(
+        self,
+        audio_b64: str,
+        mime_type: str,
+        api_key: str,
+        timeout_s: float = 25.0,
+    ) -> dict[str, Any]:
+        """Transcribe recorded microphone audio via Gemini multimodal STT, with faster-whisper fallback."""
+        raw_b64 = str(audio_b64 or "").strip()
+        if "," in raw_b64 and raw_b64.startswith("data:"):
+            raw_b64 = raw_b64.split(",", 1)[1].strip()
+        if not raw_b64:
+            return {"ok": False, "error": "No audio captured."}
+
+        clean_mime = str(mime_type or "audio/webm").split(";", 1)[0].strip().lower() or "audio/webm"
+        key = str(api_key or "").strip()
+        last_err = ""
+
+        if key.startswith(("AIza", "AQ.")):
+            prompt = (
+                "Transcribe the spoken words in this audio accurately and verbatim in plain text. "
+                "Return ONLY the transcript with natural punctuation. "
+                "If there is no speech or only silence/background noise, return exactly: SILENT"
+            )
+
+            def _try_gemini(model_name: str) -> str:
+                url = (
+                    "https://generativelanguage.googleapis.com/v1beta/models/"
+                    f"{model_name}:generateContent?key={key}"
+                )
+                body = json.dumps(
+                    {
+                        "contents": [
+                            {
+                                "parts": [
+                                    {"text": prompt},
+                                    {"inlineData": {"mimeType": clean_mime, "data": raw_b64}},
+                                ]
+                            }
+                        ]
+                    }
+                ).encode("utf-8")
+                req = urllib.request.Request(
+                    url,
+                    data=body,
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                parts = data["candidates"][0]["content"]["parts"]
+                return str(parts[0].get("text") or "").strip()
+
+            for model_name in self.STT_MODELS:
+                try:
+                    transcript = await asyncio.to_thread(_try_gemini, model_name)
+                    if not transcript or transcript.upper().strip(".! ") == "SILENT":
+                        return {
+                            "ok": True,
+                            "text": "",
+                            "silent": True,
+                            "backend": f"gemini-stt:{model_name}",
+                        }
+                    return {
+                        "ok": True,
+                        "text": transcript,
+                        "silent": False,
+                        "backend": f"gemini-stt:{model_name}",
+                    }
+                except (urllib.error.URLError, TimeoutError, KeyError, IndexError, ValueError, OSError) as exc:
+                    last_err = f"{model_name}: {exc}"
+                    continue
+
+        # Offline fallback if faster-whisper is installed locally
+        try:
+            import faster_whisper  # noqa: F401
+        except ImportError:
+            return {
+                "ok": False,
+                "error": last_err
+                or "Voice transcription requires internet (Gemini API) or local faster-whisper for offline use.",
+            }
+
+        ext = ".webm"
+        if "ogg" in clean_mime:
+            ext = ".ogg"
+        elif "wav" in clean_mime:
+            ext = ".wav"
+        tmp_path: Path | None = None
+        try:
+            audio_bytes = base64.b64decode(raw_b64)
+            with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tf:
+                tf.write(audio_bytes)
+                tmp_path = Path(tf.name)
+            return await self.transcribe(tmp_path)
+        finally:
+            if tmp_path is not None and tmp_path.exists():
+                try:
+                    tmp_path.unlink()
+                except OSError:
+                    pass

@@ -28,6 +28,7 @@ const openExistingFolderBtn = document.getElementById("openExistingFolderBtn");
 const cancelNewProjectBtn = document.getElementById("cancelNewProjectBtn");
 const topbarTitle = document.querySelector(".topbar-title");
 const micBtn = document.getElementById("micBtn");
+const micLabel = document.getElementById("micLabel");
 const computerToggleBtn = document.getElementById("computerToggleBtn");
 const closeComputerBtn = document.getElementById("closeComputerBtn");
 const computerPane = document.getElementById("computerPane");
@@ -414,50 +415,105 @@ if (userTermForm && userTermInput) {
 }
 
 if (micBtn) {
-  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let recognition = null;
-  let listening = false;
-  micBtn.addEventListener("click", () => {
+  let mediaRecorder = null;
+  let mediaStream = null;
+  let recordedChunks = [];
+  let recordingTimer = null;
+  let recording = false;
+
+  const setMicLabel = (text) => {
+    if (micLabel) micLabel.textContent = text;
+    else micBtn.textContent = text;
+  };
+
+  const cleanupStream = () => {
+    if (recordingTimer) {
+      clearTimeout(recordingTimer);
+      recordingTimer = null;
+    }
+    if (mediaStream) {
+      mediaStream.getTracks().forEach((t) => {
+        try { t.stop(); } catch {}
+      });
+      mediaStream = null;
+    }
+    mediaRecorder = null;
+    recording = false;
+    micBtn.classList.remove("listening");
+    setMicLabel("Mic");
+  };
+
+  const pickMimeType = () => {
+    if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) return "";
+    const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/ogg"];
+    return candidates.find((c) => MediaRecorder.isTypeSupported(c)) || "";
+  };
+
+  micBtn.addEventListener("click", async () => {
     stopVoice();
-    if (!SpeechRec) {
-      addBubble("tool", "Voice dictation is unavailable in this environment — type your message or enable system speech.");
+    if (recording && mediaRecorder && mediaRecorder.state === "recording") {
+      mediaRecorder.stop();
       return;
     }
-    if (listening && recognition) {
-      recognition.stop();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+      addBubble("tool", "[mic] Microphone capture is unavailable in this environment.");
       return;
     }
-    recognition = new SpeechRec();
-    recognition.lang = "en-US";
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-    listening = true;
-    micBtn.classList.add("listening");
-    micBtn.textContent = "...";
-    setLiveStatus("Listening to you...");
-    recognition.onresult = (event) => {
-      const transcript = event.results?.[0]?.[0]?.transcript || "";
-      if (transcript) {
-        promptInput.value = transcript;
-        chatForm.requestSubmit();
-      }
-    };
-    recognition.onerror = () => {
-      setLiveStatus("");
-    };
-    recognition.onend = () => {
-      listening = false;
-      micBtn.classList.remove("listening");
-      micBtn.textContent = "Mic";
-      setLiveStatus("");
-    };
     try {
-      recognition.start();
-    } catch {
-      listening = false;
-      micBtn.classList.remove("listening");
-      micBtn.textContent = "Mic";
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const chosenMime = pickMimeType();
+      recordedChunks = [];
+      mediaRecorder = chosenMime
+        ? new MediaRecorder(mediaStream, { mimeType: chosenMime })
+        : new MediaRecorder(mediaStream);
+
+      mediaRecorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        const finalMime = (mediaRecorder && mediaRecorder.mimeType) || chosenMime || "audio/webm";
+        const blob = new Blob(recordedChunks, { type: finalMime });
+        recordedChunks = [];
+        cleanupStream();
+        if (!blob.size) {
+          setLiveStatus("");
+          addBubble("tool", "[mic] No audio was recorded — please check your microphone.");
+          return;
+        }
+        setLiveStatus("Transcribing your voice...");
+        const reader = new FileReader();
+        reader.onloadend = async () => {
+          const dataUrl = String(reader.result || "");
+          const base64 = dataUrl.includes(",") ? dataUrl.split(",", 2)[1] : dataUrl;
+          if (!base64 || !window.myagent.transcribeAudio) {
+            setLiveStatus("");
+            addBubble("tool", "[mic] Could not send recorded audio to engine.");
+            return;
+          }
+          await window.myagent.transcribeAudio({ audio_b64: base64, mime_type: finalMime });
+        };
+        reader.onerror = () => {
+          setLiveStatus("");
+          addBubble("tool", "[mic] Failed to read recorded audio.");
+        };
+        reader.readAsDataURL(blob);
+      };
+
+      mediaRecorder.start();
+      recording = true;
+      micBtn.classList.add("listening");
+      setMicLabel("Stop");
+      setLiveStatus("Listening... click Stop when finished");
+      recordingTimer = setTimeout(() => {
+        if (recording && mediaRecorder && mediaRecorder.state === "recording") {
+          mediaRecorder.stop();
+        }
+      }, 30000);
+    } catch (err) {
+      cleanupStream();
       setLiveStatus("");
+      addBubble("tool", `[mic] Could not access microphone: ${(err && err.message) || err}`);
     }
   });
 }
@@ -818,6 +874,16 @@ window.myagent.onEvent((ev) => {
     addBubble("assistant", p.delta || "");
   } else if (ev.type === "voice.audio") {
     playHumanVoice(p);
+  } else if (ev.type === "voice.transcript") {
+    setLiveStatus("");
+    if (p.ok && p.text) {
+      promptInput.value = p.text;
+      chatForm.requestSubmit();
+    } else if (p.ok && p.silent) {
+      addBubble("tool", "[mic] Didn't catch any speech — click Mic, speak clearly, then click Stop.");
+    } else {
+      addBubble("tool", `[mic] ${p.error || "Voice transcription failed."}`);
+    }
   } else if (ev.type === "computer.frame") {
     if (computerPane) computerPane.classList.remove("hidden");
     if (p.image && computerImg) {

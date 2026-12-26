@@ -174,6 +174,56 @@ class TestAgentComputerAndVoice(unittest.TestCase):
             self.assertGreaterEqual(len(frames), 1)
             self.assertFalse(str(frames[0].payload.get("url") or "").startswith("chrome-error://"))
 
+    def test_transcribe_human_audio_strips_mime_and_handles_silence(self) -> None:
+        import json
+        from unittest.mock import patch
+        from engine.voice import LocalVoiceEngine
+
+        class _FakeResp:
+            def __init__(self, text: str) -> None:
+                self._raw = json.dumps(
+                    {"candidates": [{"content": {"parts": [{"text": text}]}}]}
+                ).encode("utf-8")
+
+            def read(self) -> bytes:
+                return self._raw
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_: object) -> None:
+                return None
+
+        engine = LocalVoiceEngine()
+        captured_mimes: list[str] = []
+
+        def fake_speech(req, timeout=25.0):  # noqa: ANN001
+            payload = json.loads(req.data.decode("utf-8"))
+            captured_mimes.append(payload["contents"][0]["parts"][1]["inlineData"]["mimeType"])
+            return _FakeResp("Hello Openskill")
+
+        fake_b64 = base64.b64encode(b"fake-audio-bytes").decode("ascii")
+        with patch("urllib.request.urlopen", side_effect=fake_speech):
+            res = asyncio.run(
+                engine.transcribe_human_audio(
+                    f"data:audio/webm;codecs=opus;base64,{fake_b64}",
+                    "audio/webm;codecs=opus",
+                    "AQ.test-key",
+                )
+            )
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["text"], "Hello Openskill")
+        self.assertFalse(res["silent"])
+        self.assertEqual(captured_mimes, ["audio/webm"])
+
+        with patch("urllib.request.urlopen", side_effect=lambda req, timeout=25.0: _FakeResp("SILENT")):
+            silent_res = asyncio.run(
+                engine.transcribe_human_audio(fake_b64, "audio/wav", "AQ.test-key")
+            )
+        self.assertTrue(silent_res["ok"])
+        self.assertTrue(silent_res["silent"])
+        self.assertEqual(silent_res["text"], "")
+
 
 if __name__ == "__main__":
     unittest.main()
