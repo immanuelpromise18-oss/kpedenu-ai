@@ -121,6 +121,7 @@ _SAFE_TOOLS = {
     "job.list",
     "briefing.generate",
     "desktop.open_app",
+    "desktop.list_apps",
     "desktop.pointer",
     "video.extract_transcript",
     "video.save_report",

@@ -10,6 +10,7 @@ from dataclasses import asdict
 from typing import Any, Awaitable, Callable
 
 from engine.desktop import detect_capabilities
+from engine.desktop.apps import discover_installed_apps, resolve_app_command
 from engine.desktop.browser import BrowserHands
 from engine.factory import AgentFactory, AgentSpec
 from engine.protocol import Event
@@ -46,17 +47,32 @@ def register_hands_and_factory_tools(
     async def desktop_open_app(args: dict[str, Any]) -> str:
         raw_name = str(args["app_name"]).strip()
         url = str(args.get("url") or "").strip()
-        candidates = _APP_ALIASES.get(raw_name.lower(), [raw_name.lower()])
-        binary = next((shutil.which(c) for c in candidates if shutil.which(c)), None)
-        if not binary:
-            return f"Error: Could not find '{raw_name}' installed on this computer (tried: {candidates})."
+        cmd, label = resolve_app_command(raw_name, url=url, aliases=_APP_ALIASES)
+        if not cmd:
+            installed = discover_installed_apps()
+            q = raw_name.lower()
+            near = [a.name for a in installed if q in a.name.lower() or q in a.app_id.lower()][:8]
+            if not near:
+                near = [a.name for a in installed if a.source == "flatpak"][:8]
+            hint = f" Similar/installed apps: {', '.join(near)}" if near else ""
+            return f"Error: Could not find '{raw_name}' installed on this computer.{hint}"
 
-        await _overlay(640, 360, f"Openskill Agent: Opening {raw_name}...")
-        cmd = [binary, url] if url else [binary]
+        await _overlay(640, 360, f"Openskill Agent: Opening {label}...")
         subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         await asyncio.sleep(1.5)
         await _overlay(None, None, "", clear=True)
-        return f"Opened {raw_name} ({binary})" + (f" at {url}" if url else "")
+        return f"Opened {label}" + (f" at {url}" if url else "")
+
+    async def desktop_list_apps(args: dict[str, Any]) -> str:
+        query = str(args.get("query") or "").strip().lower()
+        apps = discover_installed_apps()
+        if query:
+            apps = [a for a in apps if query in a.name.lower() or query in a.app_id.lower()]
+        payload = [
+            {"name": a.name, "app_id": a.app_id, "source": a.source}
+            for a in apps[:40]
+        ]
+        return json.dumps({"ok": True, "count": len(payload), "apps": payload}, indent=2)
 
     async def desktop_pointer(args: dict[str, Any]) -> str:
         x = int(args["x"])
@@ -111,16 +127,27 @@ def register_hands_and_factory_tools(
     specs = [
         ToolSpec(
             "desktop.open_app",
-            "Open a desktop application (e.g., chrome, firefox, terminal, files, code, calculator) with a live visual overlay.",
+            "Open a real installed desktop application on the user's laptop (supports Flatpak apps like ArtCraft Launcher, SoundCraft, OBS Studio, .desktop launchers like FL Studio 2026, and system binaries like chrome, firefox, terminal, files, code).",
             {
                 "type": "object",
                 "properties": {
-                    "app_name": {"type": "string", "description": "App name like chrome, firefox, terminal, files, code"},
+                    "app_name": {"type": "string", "description": "App name like 'ArtCraft', 'SoundCraft', 'FL Studio', 'OBS Studio', 'chrome', 'terminal'"},
                     "url": {"type": "string", "description": "Optional URL to open if launching a browser"},
                 },
                 "required": ["app_name"],
             },
             desktop_open_app,
+        ),
+        ToolSpec(
+            "desktop.list_apps",
+            "List real applications installed on the user's laptop (Flatpak + .desktop launchers). Optionally filter by keyword.",
+            {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "Optional search filter (e.g., 'artcraft', 'sound', 'studio', 'obs')"},
+                },
+            },
+            desktop_list_apps,
         ),
         ToolSpec(
             "desktop.pointer",

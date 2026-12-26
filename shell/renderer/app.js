@@ -858,6 +858,11 @@ window.myagent.onEvent((ev) => {
       else if (p.tool === "web.fetch") label = "Reading web page...";
       else if (p.tool === "web.search_wiki") label = "Searching public knowledge base...";
       else if (p.tool === "computer.preview_file") label = "Opening live file preview on Agent Computer...";
+      else if (p.tool === "desktop.list_apps") label = "Checking apps installed on your laptop...";
+      else if (p.tool === "desktop.open_app") {
+        const targetName = (p.args && p.args.app_name) || "app";
+        label = `Opening ${targetName} on your laptop...`;
+      }
       else if (isTermTool) label = "Working on task...";
     }
     brainStatus.textContent = label;
