@@ -1,10 +1,11 @@
 {
   "name": "openskill-agent-shell",
-  "version": "0.1.0",
+  "version": "1.0.2",
   "description": "Openskill Agent cross-platform Electron desktop shell",
   "main": "main/main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node --test tests/bridge.test.js",
     "pack": "electron-builder --dir",
     "dist": "electron-builder --publish never"
   },

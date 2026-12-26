@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#0b1020" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <title>Openskill Agent v1.0.2</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header>
+    <div class="top-row">
+      <div class="brand">
+        <img src="./icon.svg" alt="Openskill Agent" />
+        <h1>Openskill Agent</h1>
+        <span class="ver">v1.0.2</span>
+      </div>
+      <span id="modePill" class="mode-pill">Standalone</span>
+    </div>
+    <div class="controls">
+      <select id="agentSelect" class="select-input" aria-label="Specialist Agent"></select>
+      <button type="button" id="draftsBtn" class="btn">Drafts</button>
+      <button type="button" id="settingsBtn" class="btn">Settings</button>
+      <button type="button" id="clearBtn" class="btn ghost">Clear</button>
+    </div>
+  </header>
+
+  <main id="chat"></main>
+
+  <footer>
+    <button type="button" id="micBtn" class="btn" title="Voice input">Mic</button>
+    <textarea id="input" rows="1" placeholder="Ask any of your 28 specialists..."></textarea>
+    <button type="button" id="sendBtn" class="btn primary">Send</button>
+  </footer>
+
+  <!-- Dual-Mode Settings Modal -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Mobile Settings (v1.0.2)</h2>
+        <button type="button" id="closeSettingsBtn" class="btn ghost">&times;</button>
+      </div>
+      <label class="field">
+        <span>Connection Mode</span>
+        <select id="modeSelect" class="select-input">
+          <option value="standalone">Standalone (No Laptop Needed — Free API)</option>
+          <option value="companion">Laptop Companion (Connect to PC / Mac / Linux)</option>
+        </select>
+      </label>
+
+      <div id="standaloneFields" class="field">
+        <label class="field">
+          <span>API Base URL (OpenAI-compatible / Gemini)</span>
+          <input id="apiBaseInput" class="text-input" type="url" placeholder="https://generativelanguage.googleapis.com/v1beta/openai" />
+        </label>
+        <label class="field">
+          <span>Model Name</span>
+          <input id="modelInput" class="text-input" type="text" placeholder="models/gemini-flash-lite-latest" />
+        </label>
+        <label class="field">
+          <span>API Key (stored locally on your phone only)</span>
+          <input id="apiKeyInput" class="text-input" type="password" placeholder="Paste Gemini / OpenRouter / Groq API key" />
+        </label>
+        <div class="hint">Free key tip: get a free Gemini API key from Google AI Studio — no credit card required.</div>
+      </div>
+
+      <div id="companionFields" class="field hidden">
+        <label class="field">
+          <span>Laptop Phone Remote URL (from Duet Hub → Phone)</span>
+          <input id="companionUrlInput" class="text-input" type="url" placeholder="http://192.168.1.10:8788/?token=..." />
+        </label>
+        <div class="hint">Unlocks your full desktop engine, Ollama offline mode, Duet Briefings, Drafts Inbox, and file uploads.</div>
+      </div>
+
+      <label class="check-row">
+        <input id="ttsToggle" type="checkbox" />
+        <span>Speak replies aloud</span>
+      </label>
+
+      <div class="actions">
+        <button type="button" id="saveSettingsBtn" class="btn primary">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

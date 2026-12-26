@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openskill-agent-engine"
-version = "0.1.0"
+version = "1.0.2"
 description = "Openskill Agent offline-first cross-platform desktop AI engine"
 requires-python = ">=3.11"
 dependencies = []

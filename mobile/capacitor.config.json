@@ -1,0 +1,11 @@
+{
+  "appId": "com.openskill.agent",
+  "appName": "Openskill Agent",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

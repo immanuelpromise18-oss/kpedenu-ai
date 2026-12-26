@@ -6,6 +6,9 @@ on:
       - "v*"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   test-engine:
     runs-on: ubuntu-latest
@@ -14,10 +17,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Python test deps
+        run: python -m pip install --quiet pytest pillow qrcode
       - name: Run Python Engine Tests
         run: |
           cd engine
-          PYTHONPATH=src python -m unittest discover -s tests -v
+          PYTHONPATH=src python -m pytest tests -v
+      - name: Run Node Bridge & JS Syntax Checks
+        run: |
+          node --test shell/tests/bridge.test.js
+          node --check shell/main/main.js
+          node --check shell/preload/preload.js
+          node --check shell/renderer/app.js
+          node --check mobile/www/app.js
 
   build-desktop:
     needs: test-engine
@@ -37,7 +52,7 @@ jobs:
       - name: Package Electron app
         working-directory: shell
         run: npm run dist
-      - name: Upload build artifacts
+      - name: Upload desktop artifacts
         uses: actions/upload-artifact@v4
         with:
           name: openskill-agent-${{ matrix.os }}
@@ -46,3 +61,46 @@ jobs:
             shell/dist/*.dmg
             shell/dist/*.AppImage
             shell/dist/*.deb
+
+  build-android:
+    needs: test-engine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+      - name: Build Android APK (Capacitor)
+        working-directory: mobile
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+          cd android
+          ./gradlew assembleDebug
+          mkdir -p ../dist
+          cp app/build/outputs/apk/debug/app-debug.apk ../dist/OpenskillAgent-v1.0.2-android.apk
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openskill-agent-android
+          path: mobile/dist/*.apk
+
+  publish-release:
+    needs: [build-desktop, build-android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true

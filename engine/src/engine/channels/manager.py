@@ -49,6 +49,8 @@ class ChannelManager:
             run_turn_fn,
             cancel_fn,
             draft_approve_fn=draft_approve_fn,
+            uploads_dir=uploads_dir,
+            transcribe_fn=transcribe_fn,
         )
 
     def get_public_state(self) -> dict[str, Any]:

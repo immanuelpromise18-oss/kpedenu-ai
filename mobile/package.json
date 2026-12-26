@@ -1,0 +1,18 @@
+{
+  "name": "openskill-agent-mobile",
+  "version": "1.0.2",
+  "description": "Openskill Agent Android mobile wrapper (Capacitor) — Standalone Cloud/API + Laptop Companion Mode",
+  "private": true,
+  "scripts": {
+    "cap:add": "npx cap add android",
+    "cap:sync": "npx cap sync android",
+    "android:apk": "npx cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
+}
