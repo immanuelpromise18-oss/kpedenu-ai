@@ -52,6 +52,7 @@ let pendingAttachments = [];
 let currentProject = null;
 let startupResumeData = null;
 let hasPromptedResume = false;
+let lastSentPrompt = null;
 
 function clearChatMessages() {
   if (!messagesInner) return;
@@ -597,7 +598,7 @@ function appendSafeRichText(container, text) {
   }
 }
 
-function addBubble(kind, text) {
+function addBubble(kind, text, opts = {}) {
   const row = document.createElement("div");
   row.className = `msg-row ${kind}`;
 
@@ -622,8 +623,66 @@ function addBubble(kind, text) {
     div.textContent = text;
   }
   row.appendChild(div);
+
+  if (kind === "user") {
+    const actions = document.createElement("div");
+    actions.className = "msg-actions";
+    const resendBtn = document.createElement("button");
+    resendBtn.type = "button";
+    resendBtn.className = "msg-action-btn";
+    resendBtn.title = "Resend this message";
+    resendBtn.textContent = "Resend";
+    const resendText = opts.resendText || text;
+    const resendAttachments = Array.isArray(opts.resendAttachments) ? [...opts.resendAttachments] : [];
+    resendBtn.addEventListener("click", () => {
+      submitPrompt(resendText, resendAttachments);
+    });
+    actions.appendChild(resendBtn);
+    row.appendChild(actions);
+  } else if (opts.retryLast && lastSentPrompt) {
+    const actions = document.createElement("div");
+    actions.className = "msg-actions";
+    const retryBtn = document.createElement("button");
+    retryBtn.type = "button";
+    retryBtn.className = "msg-action-btn";
+    retryBtn.title = "Retry sending your last message";
+    retryBtn.textContent = "Retry last message";
+    retryBtn.addEventListener("click", () => {
+      if (lastSentPrompt) {
+        submitPrompt(lastSentPrompt.text, lastSentPrompt.attachments);
+      }
+    });
+    actions.appendChild(retryBtn);
+    row.appendChild(actions);
+  }
+
   messagesInner.appendChild(row);
   messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+async function submitPrompt(text, attachments = []) {
+  const cleanText = String(text || "").trim();
+  const attached = Array.isArray(attachments) ? [...attachments] : [];
+  if (!cleanText && attached.length === 0) return;
+
+  stopVoice();
+  if (quickGrid) quickGrid.classList.add("hidden");
+  lastSentPrompt = { text: cleanText, attachments: attached };
+
+  const bubbleText = attached.length
+    ? `${cleanText}\n[Attached: ${attached.map((a) => a.name).join(", ")}]`
+    : cleanText;
+  addBubble("user", bubbleText, { resendText: cleanText, resendAttachments: attached });
+  brainStatus.textContent = "Brain: Thinking...";
+  setLiveStatus("Thinking and planning...");
+  await window.myagent.sendChat({
+    session_id: sessionId,
+    text: cleanText,
+    prefer_local: offlineToggle.checked,
+    agent_id: agentSelect ? agentSelect.value : "default",
+    voice_mode: voiceToggle ? voiceToggle.checked : false,
+    attachments: attached,
+  });
 }
 
 document.querySelectorAll(".quick-card").forEach((card) => {
@@ -696,7 +755,6 @@ promptInput.addEventListener("keydown", (e) => {
 
 chatForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  stopVoice();
   const rawText = promptInput.value.trim();
   if (!rawText && pendingAttachments.length === 0) return;
   const attached = [...pendingAttachments];
@@ -704,22 +762,8 @@ chatForm.addEventListener("submit", async (e) => {
   renderAttachmentBar();
 
   const text = rawText || "Please inspect the attached file(s).";
-  if (quickGrid) quickGrid.classList.add("hidden");
   promptInput.value = "";
-  const bubbleText = attached.length
-    ? `${text}\n[Attached: ${attached.map((a) => a.name).join(", ")}]`
-    : text;
-  addBubble("user", bubbleText);
-  brainStatus.textContent = "Brain: Thinking...";
-  setLiveStatus("Thinking and planning...");
-  await window.myagent.sendChat({
-    session_id: sessionId,
-    text,
-    prefer_local: offlineToggle.checked,
-    agent_id: agentSelect ? agentSelect.value : "default",
-    voice_mode: voiceToggle ? voiceToggle.checked : false,
-    attachments: attached,
-  });
+  await submitPrompt(text, attached);
 });
 
 window.myagent.onEvent((ev) => {
@@ -830,7 +874,7 @@ window.myagent.onEvent((ev) => {
   } else if (ev.type === "error") {
     setLiveStatus("");
     brainStatus.textContent = "Brain: Error (see chat)";
-    addBubble("tool", `[error] ${p.reason || "Unknown error"}`);
+    addBubble("tool", `[error] ${p.reason || "Unknown error"}`, { retryLast: Boolean(lastSentPrompt) });
   }
 });
 

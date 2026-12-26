@@ -275,6 +275,31 @@ kbd {
   color: var(--muted);
   padding: 0 4px;
 }
+.msg-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 0 4px;
+}
+.msg-action-btn {
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 10px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.msg-action-btn:hover,
+.msg-action-btn:focus-visible {
+  color: #e2e8f0;
+  background: rgba(91, 140, 255, 0.18);
+  border-color: rgba(91, 140, 255, 0.45);
+  outline: none;
+}
 
 .msg {
   max-width: 82%;
