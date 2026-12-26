@@ -10,6 +10,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from engine.channels import ChannelManager
 from engine.computer import AgentComputer
 
 _INLINE_TEXT_EXTS = {
@@ -193,9 +194,82 @@ async def serve_stdio() -> None:
                     "online_queue": briefing["online_queue"],
                     "trust_levels": sentinel.get_trust_levels(),
                     "connectors": mcp_manager.list_connectors(),
+                    "channels": channel_manager.get_public_state(),
                 },
             )
         )
+
+    def _approve_and_save_draft(did: str) -> str:
+        draft = scheduler.get_draft(did)
+        if draft is None:
+            return ""
+        out_dir = active_workspace / "docs" / "approved_drafts"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        safe_chan = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in str(draft.get("channel") or "draft"))
+        out_file = out_dir / f"{did}_{safe_chan}.md"
+        md_lines = [
+            f"# Approved Draft ({draft.get('channel', 'message')})",
+            f"- **To:** {draft.get('recipient') or 'N/A'}",
+            f"- **Subject:** {draft.get('subject') or 'N/A'}",
+            f"- **Priority:** {draft.get('priority', 'normal')}",
+            "",
+            str(draft.get("body") or ""),
+            "",
+        ]
+        out_file.write_text("\n".join(md_lines), encoding="utf-8")
+        connected = [c["name"] for c in mcp_manager.list_connectors() if c.get("status") == "connected"]
+        if connected:
+            note = f"Saved to {out_file} (connected MCP: {', '.join(connected)})."
+        else:
+            note = f"Saved to {out_file}. Connect Gmail/Calendar MCP to auto-send directly."
+        scheduler.resolve_draft(did, "approved", result_note=note)
+        return note
+
+    async def _approve_draft_async(did: str) -> str:
+        return _approve_and_save_draft(did)
+
+    async def _run_channel_turn(
+        channel: str,
+        peer_id: str,
+        agent_id: str,
+        text: str,
+        remote_approval_cb: Any,
+    ) -> str:
+        nonlocal active_chat_turns
+        state_key = f"channel_sid:{channel}:{peer_id}"
+        sid = memory.get_state(state_key)
+        if not sid or memory.get_session_info(sid) is None:
+            sid = memory.create_session(agent_id=agent_id, title=f"{channel.title()}: {peer_id}")
+            memory.set_state(state_key, sid)
+        active_chat_turns += 1
+        try:
+            return await loop.run_turn(
+                sid,
+                text,
+                emit=emit,
+                request_approval=remote_approval_cb,
+                prefer_local=False,
+                agent_id=agent_id,
+            )
+        finally:
+            active_chat_turns = max(0, active_chat_turns - 1)
+
+    channel_manager = ChannelManager(
+        config_path=config.db_path.parent / "channels.json",
+        factory=factory,
+        scheduler=scheduler,
+        run_turn_fn=_run_channel_turn,
+        cancel_fn=loop.cancel,
+        draft_approve_fn=_approve_draft_async,
+        on_state_change=_emit_duet_state,
+    )
+
+    async def _emit_with_channels(ev: Event) -> None:
+        await emit(ev)
+        if ev.type == "duet.proactive":
+            title = str(ev.payload.get("title") or "Openskill Agent")
+            message = str(ev.payload.get("message") or "")
+            asyncio.create_task(channel_manager.broadcast_proactive(title, message))
 
     async def _auto_deny_bg(_tool: str, _args: dict[str, Any], _verdict: PolicyVerdict) -> ApprovalDecision:
         return ApprovalDecision.DENY
@@ -220,13 +294,14 @@ async def serve_stdio() -> None:
     heartbeat = ProactiveHeartbeat(
         scheduler,
         memory,
-        emit=emit,
+        emit=_emit_with_channels,
         run_job_fn=_run_scheduled_job,
         is_busy_fn=lambda: active_chat_turns > 0,
         tick_seconds=30.0,
     )
     heartbeat.start()
     asyncio.create_task(mcp_manager.connect_enabled(tools))
+    asyncio.create_task(channel_manager.start_enabled())
 
     reader = asyncio.StreamReader(limit=16 * 1024 * 1024)
     protocol = asyncio.StreamReaderProtocol(reader)
@@ -275,30 +350,25 @@ async def serve_stdio() -> None:
                 elif ev.type == "duet.draft_resolve":
                     did = str(ev.payload.get("draft_id") or "")
                     decision = str(ev.payload.get("decision") or "discarded").lower()
-                    note = ""
                     if decision == "approved":
-                        draft = scheduler.get_draft(did)
-                        if draft is not None:
-                            out_dir = active_workspace / "docs" / "approved_drafts"
-                            out_dir.mkdir(parents=True, exist_ok=True)
-                            safe_chan = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in str(draft.get("channel") or "draft"))
-                            out_file = out_dir / f"{did}_{safe_chan}.md"
-                            md_lines = [
-                                f"# Approved Draft ({draft.get('channel', 'message')})",
-                                f"- **To:** {draft.get('recipient') or 'N/A'}",
-                                f"- **Subject:** {draft.get('subject') or 'N/A'}",
-                                f"- **Priority:** {draft.get('priority', 'normal')}",
-                                "",
-                                str(draft.get("body") or ""),
-                                "",
-                            ]
-                            out_file.write_text("\n".join(md_lines), encoding="utf-8")
-                            connected = [c["name"] for c in mcp_manager.list_connectors() if c.get("status") == "connected"]
-                            if connected:
-                                note = f"Saved to {out_file} (connected MCP: {', '.join(connected)})."
-                            else:
-                                note = f"Saved to {out_file}. Connect Gmail/Calendar MCP to auto-send directly."
-                    scheduler.resolve_draft(did, decision, result_note=note)
+                        _approve_and_save_draft(did)
+                    else:
+                        scheduler.resolve_draft(did, decision, result_note="")
+                    await _emit_duet_state()
+                elif ev.type == "channel.configure_telegram":
+                    await channel_manager.configure_telegram(dict(ev.payload or {}))
+                    await _emit_duet_state()
+                elif ev.type == "channel.configure_whatsapp":
+                    await channel_manager.configure_whatsapp(dict(ev.payload or {}))
+                    await _emit_duet_state()
+                elif ev.type == "channel.regenerate_pairing":
+                    channel_manager.regenerate_pairing(str(ev.payload.get("channel") or "telegram"))
+                    await _emit_duet_state()
+                elif ev.type == "channel.revoke_peer":
+                    channel_manager.revoke_peer(
+                        str(ev.payload.get("channel") or "telegram"),
+                        str(ev.payload.get("peer_id") or ""),
+                    )
                     await _emit_duet_state()
                 elif ev.type == "duet.job_create":
                     name = str(ev.payload.get("name") or "").strip()
@@ -602,6 +672,7 @@ async def serve_stdio() -> None:
             except Exception as exc:  # noqa: BLE001
                 await emit(Event("error", "", {"reason": f"Engine input error: {exc}"}))
     finally:
+        await channel_manager.stop_all()
         await heartbeat.stop()
         await mcp_manager.close_all()
         await wayland_client.close()

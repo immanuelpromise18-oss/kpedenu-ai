@@ -346,6 +346,7 @@
         <button type="button" class="duet-tab active" data-tab="briefing">Today's Briefing</button>
         <button type="button" class="duet-tab" data-tab="drafts">Drafts Inbox <span id="duetDraftsTabCount" class="tab-pill hidden">0</span></button>
         <button type="button" class="duet-tab" data-tab="connectors">Connectors (MCP)</button>
+        <button type="button" class="duet-tab" data-tab="channels">Phone (TG / WA) <span id="duetChannelsDot" class="live-tab-dot hidden"></span></button>
         <button type="button" class="duet-tab" data-tab="trust">Trust Levels</button>
       </div>
 
@@ -403,7 +404,77 @@
           </div>
         </div>
 
-        <!-- Tab 4: Progressive Trust Levels -->
+        <!-- Tab 4: Mobile Control (Telegram & WhatsApp) -->
+        <div id="duetPanelChannels" class="duet-panel hidden">
+          <p class="duet-hint">Control all 28 specialists from your phone (Hermes-style). Every phone must pair with a one-time 6-digit code, and payments or destructive actions always stay locked to your laptop.</p>
+
+          <div class="channel-card">
+            <div class="duet-item-top">
+              <div class="duet-item-title">Telegram Bot (Zero-Port Long Polling)</div>
+              <span id="tgStatusChip" class="status-chip">Disconnected</span>
+            </div>
+            <div class="duet-item-meta">1) Message <strong>@BotFather</strong> on Telegram → <code>/newbot</code> → copy token. 2) Paste below &amp; click Save &amp; Connect. 3) Send <code>/pair CODE</code> to your bot from your phone.</div>
+            <form id="tgConfigForm" class="channel-form">
+              <input type="password" id="tgTokenInput" class="text-input" placeholder="Bot Token (leave blank to keep saved token)" />
+              <div class="channel-form-row">
+                <label class="checkbox-label"><input type="checkbox" id="tgNotifyCheck" checked /> Send proactive briefings &amp; alerts</label>
+                <div class="duet-item-actions">
+                  <button type="button" id="tgDisconnectBtn" class="btn ghost btn-xs">Disconnect</button>
+                  <button type="submit" class="btn primary btn-xs">Save &amp; Connect</button>
+                </div>
+              </div>
+            </form>
+            <div class="pairing-box">
+              <span>Pairing Code: <strong id="tgPairingCode" class="pairing-code">------</strong> <span class="duet-item-meta">(send <code>/pair CODE</code>)</span></span>
+              <button type="button" id="tgNewCodeBtn" class="btn secondary btn-xs">New Code</button>
+            </div>
+            <div id="tgPeersList" class="duet-list"></div>
+          </div>
+
+          <div class="channel-card">
+            <div class="duet-item-top">
+              <div class="duet-item-title">WhatsApp Gateway (Cloud API or Local QR Bridge)</div>
+              <span id="waStatusChip" class="status-chip">Disconnected</span>
+            </div>
+            <div class="duet-item-meta">Webhook path on localhost: <code>http://127.0.0.1:<span id="waPortLabel">8765</span>/webhook/whatsapp</code></div>
+            <form id="waConfigForm" class="channel-form">
+              <div class="duet-draft-grid">
+                <select id="waModeSelect" class="select-input">
+                  <option value="cloud_api">Meta WhatsApp Cloud API (Official)</option>
+                  <option value="local_bridge">Local WhatsApp Bridge (QR)</option>
+                </select>
+                <input type="number" id="waPortInput" class="text-input" placeholder="Webhook port (8765)" min="1" max="65535" />
+              </div>
+              <div id="waCloudFields" class="duet-draft-grid">
+                <input type="text" id="waPhoneIdInput" class="text-input" placeholder="Meta Phone Number ID" />
+                <input type="password" id="waAccessTokenInput" class="text-input" placeholder="Access Token (blank = keep saved)" />
+              </div>
+              <div id="waBridgeFields" class="channel-form hidden">
+                <input type="text" id="waBridgeUrlInput" class="text-input" placeholder="Local bridge send URL (http://127.0.0.1:8766/send)" />
+              </div>
+              <input type="text" id="waVerifyTokenInput" class="text-input" placeholder="Webhook Verify Token" />
+              <div class="channel-form-row">
+                <label class="checkbox-label"><input type="checkbox" id="waNotifyCheck" checked /> Send proactive briefings &amp; alerts</label>
+                <div class="duet-item-actions">
+                  <button type="button" id="waDisconnectBtn" class="btn ghost btn-xs">Stop</button>
+                  <button type="submit" class="btn primary btn-xs">Save &amp; Start</button>
+                </div>
+              </div>
+            </form>
+            <div class="pairing-box">
+              <span>Pairing Code: <strong id="waPairingCode" class="pairing-code">------</strong> <span class="duet-item-meta">(send <code>/pair CODE</code>)</span></span>
+              <button type="button" id="waNewCodeBtn" class="btn secondary btn-xs">New Code</button>
+            </div>
+            <div id="waPeersList" class="duet-list"></div>
+          </div>
+
+          <div class="duet-safety-lock">
+            <strong>Phone Commands:</strong>
+            <code>/agents</code> · <code>/agent team-lead</code> · <code>/briefing</code> · <code>/drafts</code> · <code>/approve &lt;id&gt;</code> · <code>/discard &lt;id&gt;</code> · <code>/stop</code> · <code>YES &lt;code&gt;</code> / <code>NO &lt;code&gt;</code>
+          </div>
+        </div>
+
+        <!-- Tab 5: Progressive Trust Levels -->
         <div id="duetPanelTrust" class="duet-panel hidden">
           <p class="duet-hint">Treat Openskill Agent like a new hire — widen autonomy only where you're comfortable.</p>
           <div id="duetTrustList" class="duet-trust-list"></div>

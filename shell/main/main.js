@@ -413,6 +413,30 @@ ipcMain.handle("duet:deleteConnector", (_ev, { id }) => {
   return { ok: true };
 });
 
+ipcMain.handle("channel:configureTelegram", (_ev, payload) => {
+  sendToEngine({ type: "channel.configure_telegram", session_id: "", payload: payload || {} });
+  return { ok: true };
+});
+
+ipcMain.handle("channel:configureWhatsapp", (_ev, payload) => {
+  sendToEngine({ type: "channel.configure_whatsapp", session_id: "", payload: payload || {} });
+  return { ok: true };
+});
+
+ipcMain.handle("channel:regeneratePairing", (_ev, { channel }) => {
+  sendToEngine({ type: "channel.regenerate_pairing", session_id: "", payload: { channel: String(channel || "telegram") } });
+  return { ok: true };
+});
+
+ipcMain.handle("channel:revokePeer", (_ev, { channel, peer_id }) => {
+  sendToEngine({
+    type: "channel.revoke_peer",
+    session_id: "",
+    payload: { channel: String(channel || "telegram"), peer_id: String(peer_id || "") },
+  });
+  return { ok: true };
+});
+
 app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
     callback(permission === "media" || permission === "audioCapture");

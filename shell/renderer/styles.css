@@ -1231,3 +1231,76 @@ textarea:focus { outline: none; }
 @media (max-width: 720px) {
   .duet-inline-form, .duet-connector-form, .duet-draft-grid { grid-template-columns: 1fr; }
 }
+
+/* Hermes-style Phone Gateways (Telegram & WhatsApp) */
+.live-tab-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.9);
+  vertical-align: middle;
+}
+.live-tab-dot.hidden { display: none; }
+.channel-card {
+  background: #060a14;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 13px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.channel-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.channel-form.hidden { display: none; }
+.channel-form-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+.pairing-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(91, 140, 255, 0.1);
+  border: 1px solid rgba(91, 140, 255, 0.3);
+  font-size: 12.5px;
+}
+.pairing-code {
+  font-family: ui-monospace, monospace;
+  font-size: 15px;
+  letter-spacing: 0.14em;
+  color: #93c5fd;
+}
+.peer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #0b1020;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-family: ui-monospace, monospace;
+}

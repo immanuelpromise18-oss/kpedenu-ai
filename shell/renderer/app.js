@@ -71,6 +71,31 @@ const mcpNameInput = document.getElementById("mcpNameInput");
 const mcpCmdInput = document.getElementById("mcpCmdInput");
 const mcpEnvInput = document.getElementById("mcpEnvInput");
 const duetTrustList = document.getElementById("duetTrustList");
+const duetChannelsDot = document.getElementById("duetChannelsDot");
+const tgStatusChip = document.getElementById("tgStatusChip");
+const tgConfigForm = document.getElementById("tgConfigForm");
+const tgTokenInput = document.getElementById("tgTokenInput");
+const tgNotifyCheck = document.getElementById("tgNotifyCheck");
+const tgDisconnectBtn = document.getElementById("tgDisconnectBtn");
+const tgPairingCode = document.getElementById("tgPairingCode");
+const tgNewCodeBtn = document.getElementById("tgNewCodeBtn");
+const tgPeersList = document.getElementById("tgPeersList");
+const waStatusChip = document.getElementById("waStatusChip");
+const waPortLabel = document.getElementById("waPortLabel");
+const waConfigForm = document.getElementById("waConfigForm");
+const waModeSelect = document.getElementById("waModeSelect");
+const waPortInput = document.getElementById("waPortInput");
+const waCloudFields = document.getElementById("waCloudFields");
+const waBridgeFields = document.getElementById("waBridgeFields");
+const waPhoneIdInput = document.getElementById("waPhoneIdInput");
+const waAccessTokenInput = document.getElementById("waAccessTokenInput");
+const waBridgeUrlInput = document.getElementById("waBridgeUrlInput");
+const waVerifyTokenInput = document.getElementById("waVerifyTokenInput");
+const waNotifyCheck = document.getElementById("waNotifyCheck");
+const waDisconnectBtn = document.getElementById("waDisconnectBtn");
+const waPairingCode = document.getElementById("waPairingCode");
+const waNewCodeBtn = document.getElementById("waNewCodeBtn");
+const waPeersList = document.getElementById("waPeersList");
 const proactiveBanner = document.getElementById("proactiveBanner");
 const proactiveBannerTitle = document.getElementById("proactiveBannerTitle");
 const proactiveBannerMsg = document.getElementById("proactiveBannerMsg");
@@ -1113,6 +1138,7 @@ function setActiveDuetTab(tab) {
     briefing: document.getElementById("duetPanelBriefing"),
     drafts: document.getElementById("duetPanelDrafts"),
     connectors: document.getElementById("duetPanelConnectors"),
+    channels: document.getElementById("duetPanelChannels"),
     trust: document.getElementById("duetPanelTrust"),
   };
   for (const [key, el] of Object.entries(panels)) {
@@ -1460,6 +1486,9 @@ function renderDuetHub(state) {
     }
   }
 
+  // Phone Channels (Telegram & WhatsApp)
+  renderChannelsPanel(state.channels || null);
+
   // Trust Levels
   if (duetTrustList) {
     duetTrustList.innerHTML = "";
@@ -1494,6 +1523,125 @@ function renderDuetHub(state) {
       duetTrustList.appendChild(row);
     }
   }
+}
+
+function _syncWaModeFields() {
+  if (!waModeSelect || !waCloudFields || !waBridgeFields) return;
+  const isBridge = waModeSelect.value === "local_bridge";
+  waCloudFields.classList.toggle("hidden", isBridge);
+  waBridgeFields.classList.toggle("hidden", !isBridge);
+}
+
+function _renderPeers(container, channel, peers) {
+  if (!container) return;
+  container.innerHTML = "";
+  const list = Array.isArray(peers) ? peers : [];
+  if (!list.length) {
+    container.appendChild(_makeEmptyHint("No phones paired yet."));
+    return;
+  }
+  for (const pid of list) {
+    const row = document.createElement("div");
+    row.className = "peer-row";
+    const span = document.createElement("span");
+    span.textContent = String(pid);
+    const revBtn = document.createElement("button");
+    revBtn.type = "button";
+    revBtn.className = "btn ghost btn-xs";
+    revBtn.textContent = "Revoke";
+    revBtn.addEventListener("click", () => window.myagent.channelRevokePeer(channel, pid));
+    row.appendChild(span);
+    row.appendChild(revBtn);
+    container.appendChild(row);
+  }
+}
+
+function renderChannelsPanel(channels) {
+  if (!channels) return;
+  const tg = channels.telegram || {};
+  const wa = channels.whatsapp || {};
+  const anyConnected = tg.status === "connected" || wa.status === "connected";
+  if (duetChannelsDot) duetChannelsDot.classList.toggle("hidden", !anyConnected);
+
+  if (tgStatusChip) {
+    tgStatusChip.className = `status-chip ${tg.status || "disconnected"}`;
+    tgStatusChip.textContent =
+      tg.status === "connected"
+        ? `Connected${tg.bot_username ? ` @${tg.bot_username}` : ""}`
+        : tg.status === "error"
+          ? `Error: ${tg.error || "failed"}`.slice(0, 48)
+          : "Disconnected";
+  }
+  if (tgPairingCode) tgPairingCode.textContent = tg.pairing_code || "------";
+  if (tgNotifyCheck) tgNotifyCheck.checked = tg.notify_proactive !== false;
+  if (tgTokenInput && tg.has_token) {
+    tgTokenInput.placeholder = `Saved (${tg.token_hint || "set"}) — leave blank to keep`;
+  }
+  _renderPeers(tgPeersList, "telegram", tg.allowed_chat_ids);
+
+  if (waStatusChip) {
+    waStatusChip.className = `status-chip ${wa.status || "disconnected"}`;
+    waStatusChip.textContent =
+      wa.status === "connected"
+        ? `Listening :${wa.listening_port || wa.webhook_port || 8765}`
+        : wa.status === "error"
+          ? `Error: ${wa.error || "failed"}`.slice(0, 48)
+          : "Disconnected";
+  }
+  if (waPortLabel) waPortLabel.textContent = String(wa.webhook_port || 8765);
+  if (waModeSelect && wa.mode) waModeSelect.value = wa.mode;
+  if (waPortInput && !waPortInput.matches(":focus")) waPortInput.value = String(wa.webhook_port || 8765);
+  if (waPhoneIdInput && !waPhoneIdInput.matches(":focus")) waPhoneIdInput.value = wa.phone_number_id || "";
+  if (waBridgeUrlInput && !waBridgeUrlInput.matches(":focus")) waBridgeUrlInput.value = wa.bridge_send_url || "";
+  if (waVerifyTokenInput && !waVerifyTokenInput.matches(":focus")) waVerifyTokenInput.value = wa.verify_token || "";
+  if (waAccessTokenInput && wa.has_access_token) {
+    waAccessTokenInput.placeholder = `Saved (${wa.token_hint || "set"}) — leave blank to keep`;
+  }
+  if (waNotifyCheck) waNotifyCheck.checked = wa.notify_proactive !== false;
+  if (waPairingCode) waPairingCode.textContent = wa.pairing_code || "------";
+  _syncWaModeFields();
+  _renderPeers(waPeersList, "whatsapp", wa.allowed_numbers);
+}
+
+if (waModeSelect) waModeSelect.addEventListener("change", _syncWaModeFields);
+if (tgConfigForm) {
+  tgConfigForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    window.myagent.channelConfigureTelegram({
+      enabled: true,
+      bot_token: tgTokenInput ? tgTokenInput.value.trim() : "",
+      notify_proactive: Boolean(tgNotifyCheck && tgNotifyCheck.checked),
+    });
+    if (tgTokenInput) tgTokenInput.value = "";
+  });
+}
+if (tgDisconnectBtn) {
+  tgDisconnectBtn.addEventListener("click", () => window.myagent.channelConfigureTelegram({ enabled: false }));
+}
+if (tgNewCodeBtn) {
+  tgNewCodeBtn.addEventListener("click", () => window.myagent.channelRegeneratePairing("telegram"));
+}
+if (waConfigForm) {
+  waConfigForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    window.myagent.channelConfigureWhatsapp({
+      enabled: true,
+      mode: waModeSelect ? waModeSelect.value : "cloud_api",
+      webhook_port: Number((waPortInput && waPortInput.value) || 8765),
+      phone_number_id: waPhoneIdInput ? waPhoneIdInput.value.trim() : "",
+      access_token: waAccessTokenInput ? waAccessTokenInput.value.trim() : "",
+      bridge_send_url: waBridgeUrlInput ? waBridgeUrlInput.value.trim() : "",
+      verify_token: waVerifyTokenInput ? waVerifyTokenInput.value.trim() : "",
+      notify_proactive: Boolean(waNotifyCheck && waNotifyCheck.checked),
+    });
+    if (waAccessTokenInput) waAccessTokenInput.value = "";
+  });
+}
+if (waDisconnectBtn) {
+  waDisconnectBtn.addEventListener("click", () => window.myagent.channelConfigureWhatsapp({ enabled: false }));
+}
+if (waNewCodeBtn) {
+  waNewCodeBtn.addEventListener("click", () => window.myagent.channelRegeneratePairing("whatsapp"));
 }
 
 if (duetHubBtn) duetHubBtn.addEventListener("click", () => openDuetHub(activeDuetTab));
