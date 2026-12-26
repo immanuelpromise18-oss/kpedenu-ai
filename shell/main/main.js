@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Notification, dialog, globalShortcut, ipcMain, screen, session } = require("electron");
+const { app, BrowserWindow, Notification, dialog, globalShortcut, ipcMain, screen, session, shell } = require("electron");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -60,7 +60,7 @@ function startEngine() {
               mainWindow.webContents.send("engine:event", {
                 type: "duet.open_hub",
                 session_id: "",
-                payload: { tab: event.payload.kind === "online_reconnected" ? "briefing" : "briefing" },
+                payload: { tab: event.payload.kind === "pairing_request" ? "channels" : "briefing" },
               });
             }
           });
@@ -435,6 +435,43 @@ ipcMain.handle("channel:revokePeer", (_ev, { channel, peer_id }) => {
     payload: { channel: String(channel || "telegram"), peer_id: String(peer_id || "") },
   });
   return { ok: true };
+});
+
+ipcMain.handle("channel:approvePending", (_ev, { channel, peer_id }) => {
+  sendToEngine({
+    type: "channel.approve_pending",
+    session_id: "",
+    payload: { channel: String(channel || "telegram"), peer_id: String(peer_id || "") },
+  });
+  return { ok: true };
+});
+
+ipcMain.handle("channel:dismissPending", (_ev, { channel, peer_id }) => {
+  sendToEngine({
+    type: "channel.dismiss_pending",
+    session_id: "",
+    payload: { channel: String(channel || "telegram"), peer_id: String(peer_id || "") },
+  });
+  return { ok: true };
+});
+
+ipcMain.handle("channel:configureWebRemote", (_ev, payload) => {
+  sendToEngine({ type: "channel.configure_web_remote", session_id: "", payload: payload || {} });
+  return { ok: true };
+});
+
+ipcMain.handle("channel:regenerateWebToken", () => {
+  sendToEngine({ type: "channel.regenerate_web_token", session_id: "", payload: {} });
+  return { ok: true };
+});
+
+ipcMain.handle("shell:openExternal", (_ev, { url }) => {
+  const safe = String(url || "").trim();
+  if (safe.startsWith("https://")) {
+    shell.openExternal(safe);
+    return { ok: true };
+  }
+  return { ok: false };
 });
 
 app.whenReady().then(() => {

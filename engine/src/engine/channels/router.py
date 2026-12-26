@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import secrets
+from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable
 
 from engine.channels.config import ChannelConfigStore
@@ -53,6 +54,7 @@ class ChannelRouter:
         draft_approve_fn: DraftApproveFn | None = None,
         on_state_change: Callable[[], Awaitable[None]] | None = None,
         screenshot_fn: ScreenshotFn | None = None,
+        on_pairing_request: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
     ) -> None:
         self.config_store = config_store
         self.factory = factory
@@ -62,8 +64,23 @@ class ChannelRouter:
         self.draft_approve_fn = draft_approve_fn
         self.on_state_change = on_state_change
         self.screenshot_fn = screenshot_fn
+        self.on_pairing_request = on_pairing_request
         # Pending remote approvals keyed by (channel, peer_id, code)
         self._pending_approvals: dict[tuple[str, str, str], asyncio.Future[ApprovalDecision]] = {}
+        # Pending unpaired phone requests awaiting 1-click laptop approval
+        self.pending_requests: dict[tuple[str, str], dict[str, Any]] = {}
+
+    def list_pending_requests(self) -> list[dict[str, Any]]:
+        return list(self.pending_requests.values())
+
+    def approve_pending(self, channel: str, peer_id: str) -> bool:
+        pid = str(peer_id or "").strip()
+        ok = self.config_store.approve_peer_direct(channel, pid)
+        self.pending_requests.pop((channel, pid), None)
+        return ok
+
+    def dismiss_pending(self, channel: str, peer_id: str) -> bool:
+        return self.pending_requests.pop((channel, str(peer_id or "").strip()), None) is not None
 
     async def _notify_state(self) -> None:
         if self.on_state_change is not None:
@@ -157,17 +174,27 @@ class ChannelRouter:
         *,
         send_photo_fn: SendPhotoFn | None = None,
         send_buttons_fn: SendButtonsFn | None = None,
+        sender_name: str = "",
     ) -> str:
         pid = str(peer_id or "").strip()
         body = str(text or "").strip()
         if not pid or not body:
             return ""
 
-        # 1. Pairing check for unallowlisted phones
+        # 1. Pairing check for unallowlisted phones (supports /pair CODE, /start pair_CODE, or 1-click laptop approve)
         if not self.config_store.is_paired(channel, pid):
-            if body.lower().startswith("/pair "):
-                code = body[6:].strip()
-                if self.config_store.pair_peer(channel, pid, code):
+            candidate_code = ""
+            low_body = body.lower()
+            if low_body.startswith("/pair "):
+                candidate_code = body[6:].strip()
+            elif low_body.startswith("/start pair_"):
+                candidate_code = body[12:].strip()
+            elif low_body.startswith("/start ") and body[7:].strip().isdigit():
+                candidate_code = body[7:].strip()
+
+            if candidate_code:
+                if self.config_store.pair_peer(channel, pid, candidate_code):
+                    self.pending_requests.pop((channel, pid), None)
                     reply = (
                         "Paired with Openskill Agent!\n"
                         "You can now chat, send voice notes, photos, files, or /screen.\n"
@@ -176,10 +203,33 @@ class ChannelRouter:
                     await send_fn(reply)
                     await self._notify_state()
                     return reply
-                reply = "Invalid pairing code. Check Duet Hub -> Phone (TG / WA) on your laptop."
+                reply = "Invalid pairing code. Tap 'Allow This Phone' on your laptop or check Duet Hub -> Phone (TG / WA)."
                 await send_fn(reply)
                 return reply
-            reply = "This phone is not paired yet. Send /pair <6-digit-code> from Duet Hub -> Phone (TG / WA)."
+
+            # Save pending request so the user can approve in 1 click on their laptop!
+            entry = {
+                "channel": channel,
+                "peer_id": pid,
+                "sender_name": str(sender_name or "").strip() or pid,
+                "preview": body[:80],
+                "seen_at": datetime.now(timezone.utc).isoformat(),
+            }
+            self.pending_requests[(channel, pid)] = entry
+            if len(self.pending_requests) > 10:
+                oldest = next(iter(self.pending_requests))
+                self.pending_requests.pop(oldest, None)
+            await self._notify_state()
+            if self.on_pairing_request is not None:
+                try:
+                    await self.on_pairing_request(entry)
+                except Exception:  # noqa: BLE001
+                    pass
+            reply = (
+                "Waiting for approval on your laptop!\n"
+                "Open Openskill Agent -> Duet Hub -> Phone (TG / WA) and click 'Allow This Phone' "
+                "(or reply /pair <6-digit-code>)."
+            )
             await send_fn(reply)
             return reply
 

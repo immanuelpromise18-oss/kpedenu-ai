@@ -356,6 +356,12 @@ class TelegramGateway:
             if not text:
                 continue
 
+            sender_obj = msg.get("from") or {}
+            sender_name = str(
+                sender_obj.get("first_name")
+                or (f"@{sender_obj['username']}" if sender_obj.get("username") else "")
+                or chat_id
+            ).strip()
             _send, _send_photo, _send_buttons = self._make_senders(chat_id)
             asyncio.create_task(
                 self.router.handle_incoming(
@@ -365,6 +371,7 @@ class TelegramGateway:
                     _send,
                     send_photo_fn=_send_photo,
                     send_buttons_fn=_send_buttons,
+                    sender_name=sender_name,
                 )
             )
             handled += 1

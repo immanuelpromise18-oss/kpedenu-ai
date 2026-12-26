@@ -62,7 +62,7 @@ def test_pairing_secret_masking_and_rotation(tmp_path: Path) -> None:
         # Unpaired phone blocked from reaching LLM
         asyncio.run(router.handle_incoming("telegram", "chat1", "hello", send))
         assert turns == []
-        assert "not paired" in sent[-1].lower()
+        assert "waiting for approval" in sent[-1].lower()
 
         # Wrong code rejected
         asyncio.run(router.handle_incoming("telegram", "chat1", "/pair 000000", send))
@@ -454,6 +454,119 @@ def test_telegram_inline_buttons_voice_upload_and_screen(tmp_path: Path) -> None
         assert photos_sent[0][1] == b"\x89PNGFAKEIMAGE"
         assert photos_sent[0][3] == "screen.png"
         await gw.stop()
+
+    try:
+        asyncio.run(_run())
+    finally:
+        sched.close()
+        mem.close()
+
+
+def test_qr_deeplink_oneclick_approve_and_web_remote(tmp_path: Path) -> None:
+    from engine.channels import ChannelManager, WebRemoteGateway, make_qr_data_url
+
+    # 1. QR helper produces a real PNG data URL
+    qr_url = make_qr_data_url("https://t.me/testbot?start=pair_123456")
+    assert qr_url.startswith("data:image/png;base64,") and len(qr_url) > 200
+
+    mem = MemoryStore(tmp_path / "agent.db", tmp_path / "memory")
+    sched = JobScheduler(tmp_path / "agent.db", mem)
+    factory = AgentFactory(REPO_ROOT / "agents", REPO_ROOT / "skills")
+    tg_calls: list[tuple[str, dict]] = []
+    pair_notifs: list[dict] = []
+
+    def fake_tg(_token: str, method: str, payload: dict) -> dict:
+        tg_calls.append((method, payload))
+        if method == "getMe":
+            return {"ok": True, "result": {"username": "openskill_easy_bot"}}
+        return {"ok": True, "result": {}}
+
+    async def echo_turn(channel: str, peer_id: str, agent_id: str, text: str, _cb) -> str:
+        return f"REMOTE_OK[{agent_id}]: {text}"
+
+    async def on_pair(entry: dict) -> None:
+        pair_notifs.append(entry)
+
+    async def _run() -> None:
+        mgr = ChannelManager(
+            tmp_path / "channels.json",
+            factory,
+            sched,
+            echo_turn,
+            lambda: None,
+            on_pairing_request=on_pair,
+        )
+        mgr.telegram = TelegramGateway(mgr.router, api_call=fake_tg)
+        await mgr.telegram.start("tok_easy")
+
+        # Masked view includes Telegram deep-link + QR code automatically
+        pub = mgr.get_public_state()
+        assert pub["telegram"]["tg_deep_link"].startswith("https://t.me/openskill_easy_bot?start=pair_")
+        assert pub["telegram"]["tg_qr_data_url"].startswith("data:image/png;base64,")
+
+        # 2. Unpaired user taps Start -> creates pending request for 1-click laptop approve
+        sent_phone: list[str] = []
+
+        async def _send_p(m: str) -> None:
+            sent_phone.append(m)
+
+        await mgr.router.handle_incoming("telegram", "321", "/start", _send_p, sender_name="Emmanuel")
+        assert len(pair_notifs) == 1 and pair_notifs[0]["sender_name"] == "Emmanuel"
+        assert len(mgr.get_public_state()["pending_requests"]) == 1
+
+        # 1-click approve sends confirmation straight to phone & clears pending list
+        ok = await mgr.approve_pending_peer("telegram", "321")
+        assert ok is True
+        assert mgr.store.is_paired("telegram", "321")
+        assert mgr.get_public_state()["pending_requests"] == []
+        assert any(m == "sendMessage" and "Connected!" in p.get("text", "") for m, p in tg_calls)
+
+        # 3. Deep-link /start pair_<code> auto-pairs a second phone immediately
+        code2 = mgr.store.get("telegram")["pairing_code"]
+        await mgr.router.handle_incoming("telegram", "654", f"/start pair_{code2}", _send_p, sender_name="Phone2")
+        assert mgr.store.is_paired("telegram", "654")
+
+        # 4. Offline Wi-Fi Phone Remote live HTTP loopback test
+        wr = WebRemoteGateway(factory, sched, echo_turn, lambda: None)
+        res = await wr.start(port=0, secret_token="sec_abc123")
+        assert res["ok"] is True
+        port = res["listening_port"]
+        assert wr.runtime_state()["qr_data_url"].startswith("data:image/png;base64,")
+
+        async def _raw_http(req_text: str, body: bytes = b"") -> tuple[int, str]:
+            reader, writer = await asyncio.open_connection("127.0.0.1", port)
+            writer.write(req_text.encode("utf-8") + body)
+            await writer.drain()
+            raw = await reader.read()
+            writer.close()
+            await writer.wait_closed()
+            head, _, rbody = raw.decode("utf-8", errors="replace").partition("\r\n\r\n")
+            return int(head.split(" ")[1]), rbody
+
+        st_bad, _ = await _raw_http(f"GET /api/meta HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n")
+        assert st_bad == 403
+
+        st_html, html_body = await _raw_http(
+            f"GET /?token=sec_abc123 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+        )
+        assert st_html == 200 and "Openskill Agent" in html_body
+
+        st_meta, meta_body = await _raw_http(
+            f"GET /api/meta HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Openskill-Token: sec_abc123\r\nConnection: close\r\n\r\n"
+        )
+        assert st_meta == 200 and len(json.loads(meta_body)["agents"]) >= 28
+
+        chat_payload = json.dumps({"agent_id": "team-lead", "text": "Hello Wi-Fi"}).encode("utf-8")
+        st_chat, chat_body = await _raw_http(
+            f"POST /api/chat HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+            f"X-Openskill-Token: sec_abc123\r\nContent-Type: application/json\r\n"
+            f"Content-Length: {len(chat_payload)}\r\nConnection: close\r\n\r\n",
+            chat_payload,
+        )
+        assert st_chat == 200 and "REMOTE_OK[team-lead]: Hello Wi-Fi" in chat_body
+
+        await wr.stop()
+        await mgr.stop_all()
 
     try:
         asyncio.run(_run())

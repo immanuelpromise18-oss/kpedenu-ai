@@ -286,6 +286,22 @@ async def serve_stdio() -> None:
                 return raw, last_computer_frame["title"] or "Agent Computer"
         return None
 
+    async def _on_pairing_request(entry: dict[str, Any]) -> None:
+        chan_label = "Telegram" if entry.get("channel") == "telegram" else "WhatsApp"
+        sender = entry.get("sender_name") or entry.get("peer_id") or "A phone"
+        await emit(
+            Event(
+                "duet.proactive",
+                "",
+                {
+                    "kind": "pairing_request",
+                    "title": f"{chan_label} Phone Wants to Connect",
+                    "message": f"{sender} messaged your bot. Open Duet Hub -> Phone and click Allow This Phone!",
+                    "notify": True,
+                },
+            )
+        )
+
     channel_manager = ChannelManager(
         config_path=config.db_path.parent / "channels.json",
         factory=factory,
@@ -297,6 +313,7 @@ async def serve_stdio() -> None:
         uploads_dir=config.repo_root / ".agent_computer" / "uploads",
         transcribe_fn=_channel_transcribe,
         screenshot_fn=_channel_screenshot,
+        on_pairing_request=_on_pairing_request,
     )
     register_channel_tools(tools, channel_manager, emit=emit, emit_state=_emit_duet_state)
 
@@ -405,6 +422,24 @@ async def serve_stdio() -> None:
                         str(ev.payload.get("channel") or "telegram"),
                         str(ev.payload.get("peer_id") or ""),
                     )
+                    await _emit_duet_state()
+                elif ev.type == "channel.approve_pending":
+                    await channel_manager.approve_pending_peer(
+                        str(ev.payload.get("channel") or "telegram"),
+                        str(ev.payload.get("peer_id") or ""),
+                    )
+                    await _emit_duet_state()
+                elif ev.type == "channel.dismiss_pending":
+                    channel_manager.dismiss_pending_peer(
+                        str(ev.payload.get("channel") or "telegram"),
+                        str(ev.payload.get("peer_id") or ""),
+                    )
+                    await _emit_duet_state()
+                elif ev.type == "channel.configure_web_remote":
+                    await channel_manager.configure_web_remote(dict(ev.payload or {}))
+                    await _emit_duet_state()
+                elif ev.type == "channel.regenerate_web_token":
+                    await channel_manager.regenerate_web_token()
                     await _emit_duet_state()
                 elif ev.type == "duet.job_create":
                     name = str(ev.payload.get("name") or "").strip()

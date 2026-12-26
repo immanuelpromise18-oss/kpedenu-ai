@@ -404,28 +404,60 @@
           </div>
         </div>
 
-        <!-- Tab 4: Mobile Control (Telegram & WhatsApp) -->
+        <!-- Tab 4: Mobile Control (Telegram, WhatsApp & 1-Scan Wi-Fi Remote) -->
         <div id="duetPanelChannels" class="duet-panel hidden">
-          <p class="duet-hint">Control all 28 specialists from your phone (Hermes-style). Every phone must pair with a one-time 6-digit code, and payments or destructive actions always stay locked to your laptop.</p>
+          <div id="pendingPhonesBox" class="pending-phones-box hidden">
+            <div class="duet-item-title">Phone Waiting for Your Approval</div>
+            <div id="pendingPhonesList" class="duet-list"></div>
+          </div>
+
+          <div class="channel-card channel-card-highlight">
+            <div class="duet-item-top">
+              <div class="duet-item-title">Easiest: 1-Scan Wi-Fi Phone Remote (Zero Setup · Works Offline)</div>
+              <span id="webRemoteStatusChip" class="status-chip">Off</span>
+            </div>
+            <div class="duet-item-meta">No Telegram, no BotFather, no tokens! Scan the QR code with your phone camera (on the same Wi-Fi) to control all 28 specialists immediately.</div>
+            <div class="duet-item-actions">
+              <button type="button" id="webRemoteToggleBtn" class="btn primary btn-xs">Start Phone Remote</button>
+              <button type="button" id="webRemoteNewTokenBtn" class="btn secondary btn-xs">New Secret Link</button>
+            </div>
+            <div id="webRemoteQrWrap" class="qr-pair-wrap hidden">
+              <img id="webRemoteQrImg" class="qr-img" alt="Scan to open Openskill Phone Remote" />
+              <div class="qr-info">
+                <strong>Scan with your phone camera!</strong>
+                <code id="webRemoteUrlText" class="qr-url"></code>
+                <span class="duet-item-meta">Runs privately on your Wi-Fi with a secret token.</span>
+              </div>
+            </div>
+          </div>
 
           <div class="channel-card">
             <div class="duet-item-top">
-              <div class="duet-item-title">Telegram Bot (Zero-Port Long Polling)</div>
+              <div class="duet-item-title">Telegram Bot (Works Anywhere — Even Away From Wi-Fi)</div>
               <span id="tgStatusChip" class="status-chip">Disconnected</span>
             </div>
-            <div class="duet-item-meta">1) Message <strong>@BotFather</strong> on Telegram → <code>/newbot</code> → copy token. 2) Paste below &amp; click Save &amp; Connect. 3) Send <code>/pair CODE</code> to your bot from your phone.</div>
+            <div class="duet-item-meta">Paste your <strong>@BotFather</strong> token once, then scan the QR code below or tap <strong>Start</strong> on your bot and click <strong>Allow This Phone</strong>.</div>
+            <div id="tgQrWrap" class="qr-pair-wrap hidden">
+              <img id="tgQrImg" class="qr-img" alt="Scan to pair Telegram bot" />
+              <div class="qr-info">
+                <strong>1-Scan Telegram Pair</strong>
+                <span class="duet-item-meta">Point your phone camera at this QR code, then tap <strong>Start</strong> in Telegram — pairs automatically!</span>
+                <button type="button" id="tgOpenBotBtn" class="btn secondary btn-xs">Open Bot in Telegram</button>
+              </div>
+            </div>
             <form id="tgConfigForm" class="channel-form">
               <input type="password" id="tgTokenInput" class="text-input" placeholder="Bot Token (leave blank to keep saved token)" />
               <div class="channel-form-row">
                 <label class="checkbox-label"><input type="checkbox" id="tgNotifyCheck" checked /> Send proactive briefings &amp; alerts</label>
                 <div class="duet-item-actions">
+                  <button type="button" id="tgBotFatherBtn" class="btn ghost btn-xs">Open @BotFather</button>
                   <button type="button" id="tgDisconnectBtn" class="btn ghost btn-xs">Disconnect</button>
                   <button type="submit" class="btn primary btn-xs">Save &amp; Connect</button>
                 </div>
               </div>
             </form>
             <div class="pairing-box">
-              <span>Pairing Code: <strong id="tgPairingCode" class="pairing-code">------</strong> <span class="duet-item-meta">(send <code>/pair CODE</code>)</span></span>
+              <span>Manual Code: <strong id="tgPairingCode" class="pairing-code">------</strong> <span class="duet-item-meta">(or tap Start &amp; Allow above)</span></span>
               <button type="button" id="tgNewCodeBtn" class="btn secondary btn-xs">New Code</button>
             </div>
             <div id="tgPeersList" class="duet-list"></div>

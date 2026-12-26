@@ -1,4 +1,4 @@
-"""Persistent configuration & pairing-code store for Telegram and WhatsApp gateways."""
+"""Persistent configuration & pairing-code store for Telegram, WhatsApp & Wi-Fi Phone Remote."""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ import json
 import secrets
 from pathlib import Path
 from typing import Any
+
+from engine.channels.qr_helper import make_qr_data_url
 
 
 def generate_pairing_code() -> str:
@@ -49,6 +51,12 @@ def _default_config() -> dict[str, Any]:
             "active_agent_id": "default",
             "notify_proactive": True,
         },
+        "web_remote": {
+            "enabled": False,
+            "port": 8788,
+            "secret_token": secrets.token_urlsafe(16),
+            "active_agent_id": "default",
+        },
     }
 
 
@@ -69,16 +77,18 @@ class ChannelConfigStore:
             try:
                 raw = json.loads(self.config_path.read_text(encoding="utf-8"))
                 if isinstance(raw, dict):
-                    for chan in ("telegram", "whatsapp"):
+                    for chan in ("telegram", "whatsapp", "web_remote"):
                         src = raw.get(chan)
                         if isinstance(src, dict):
                             merged = {**defaults[chan], **src}
-                            if not merged.get("pairing_code"):
+                            if chan in ("telegram", "whatsapp") and not merged.get("pairing_code"):
                                 merged["pairing_code"] = generate_pairing_code()
                             if chan == "whatsapp" and not merged.get("verify_token"):
                                 merged["verify_token"] = generate_verify_token()
                             if chan == "whatsapp" and merged.get("mode") not in ("cloud_api", "local_bridge"):
                                 merged["mode"] = "cloud_api"
+                            if chan == "web_remote" and not merged.get("secret_token"):
+                                merged["secret_token"] = secrets.token_urlsafe(16)
                             defaults[chan] = merged
             except Exception:  # noqa: BLE001
                 pass
@@ -90,7 +100,7 @@ class ChannelConfigStore:
         self.config_path.write_text(json.dumps(self.data, indent=2, ensure_ascii=False), encoding="utf-8")
 
     def get(self, channel: str) -> dict[str, Any]:
-        if channel not in ("telegram", "whatsapp"):
+        if channel not in ("telegram", "whatsapp", "web_remote"):
             raise ValueError(f"Unknown channel: {channel}")
         return dict(self.data[channel])
 
@@ -104,21 +114,28 @@ class ChannelConfigStore:
         allowlist = [str(x).strip() for x in self.data[channel].get(self._allowlist_key(channel), [])]
         return pid in allowlist
 
-    def pair_peer(self, channel: str, peer_id: str, code: str) -> bool:
+    def approve_peer_direct(self, channel: str, peer_id: str) -> bool:
+        if channel not in ("telegram", "whatsapp"):
+            return False
         pid = _normalize_peer_id(peer_id)
-        supplied = str(code or "").strip()
-        expected = str(self.data[channel].get("pairing_code") or "").strip()
-        if not pid or not supplied or not expected or not secrets.compare_digest(supplied, expected):
+        if not pid:
             return False
         key = self._allowlist_key(channel)
         items = [str(x).strip() for x in self.data[channel].get(key, []) if str(x).strip()]
         if pid not in items:
             items.append(pid)
         self.data[channel][key] = items
-        # Rotate pairing code immediately after every successful pairing
         self.data[channel]["pairing_code"] = generate_pairing_code()
         self.save()
         return True
+
+    def pair_peer(self, channel: str, peer_id: str, code: str) -> bool:
+        pid = _normalize_peer_id(peer_id)
+        supplied = str(code or "").strip()
+        expected = str(self.data[channel].get("pairing_code") or "").strip()
+        if not pid or not supplied or not expected or not secrets.compare_digest(supplied, expected):
+            return False
+        return self.approve_peer_direct(channel, pid)
 
     def revoke_peer(self, channel: str, peer_id: str) -> bool:
         if channel not in ("telegram", "whatsapp"):
@@ -140,8 +157,14 @@ class ChannelConfigStore:
         self.save()
         return new_code
 
+    def regenerate_web_token(self) -> str:
+        tok = secrets.token_urlsafe(16)
+        self.data["web_remote"]["secret_token"] = tok
+        self.save()
+        return tok
+
     def set_active_agent(self, channel: str, agent_id: str) -> None:
-        if channel not in ("telegram", "whatsapp"):
+        if channel not in ("telegram", "whatsapp", "web_remote"):
             return
         self.data[channel]["active_agent_id"] = str(agent_id or "default").strip() or "default"
         self.save()
@@ -193,22 +216,54 @@ class ChannelConfigStore:
         self.save()
         return dict(cfg)
 
-    def masked_public_view(self, tg_runtime: dict[str, Any] | None = None, wa_runtime: dict[str, Any] | None = None) -> dict[str, Any]:
+    def update_web_remote(self, payload: dict[str, Any]) -> dict[str, Any]:
+        cfg = self.data["web_remote"]
+        if "enabled" in payload:
+            cfg["enabled"] = bool(payload["enabled"])
+        if "port" in payload:
+            try:
+                port = int(payload["port"])
+                if 1 <= port <= 65535:
+                    cfg["port"] = port
+            except (TypeError, ValueError):
+                pass
+        if payload.get("active_agent_id"):
+            cfg["active_agent_id"] = str(payload["active_agent_id"]).strip()
+        self.save()
+        return dict(cfg)
+
+    def masked_public_view(
+        self,
+        tg_runtime: dict[str, Any] | None = None,
+        wa_runtime: dict[str, Any] | None = None,
+        web_runtime: dict[str, Any] | None = None,
+        pending_requests: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
         tg = self.data["telegram"]
         wa = self.data["whatsapp"]
+        wr = self.data["web_remote"]
         tg_has_tok, tg_tok_hint = _mask_secret(tg.get("bot_token", ""))
         wa_has_tok, wa_tok_hint = _mask_secret(wa.get("access_token", ""))
         wa_has_sec, _ = _mask_secret(wa.get("app_secret", ""))
+        tg_rt = tg_runtime or {"status": "disconnected", "bot_username": "", "error": ""}
+        bot_user = str(tg_rt.get("bot_username") or "").lstrip("@").strip()
+        pcode = str(tg.get("pairing_code") or "")
+        tg_deep_link = f"https://t.me/{bot_user}?start=pair_{pcode}" if (bot_user and pcode) else ""
+        tg_qr = make_qr_data_url(tg_deep_link) if tg_deep_link else ""
+
         return {
+            "pending_requests": list(pending_requests or []),
             "telegram": {
                 "enabled": bool(tg.get("enabled", False)),
                 "has_token": tg_has_tok,
                 "token_hint": tg_tok_hint,
                 "allowed_chat_ids": list(tg.get("allowed_chat_ids") or []),
-                "pairing_code": str(tg.get("pairing_code") or ""),
+                "pairing_code": pcode,
+                "tg_deep_link": tg_deep_link,
+                "tg_qr_data_url": tg_qr,
                 "active_agent_id": str(tg.get("active_agent_id") or "default"),
                 "notify_proactive": bool(tg.get("notify_proactive", True)),
-                **(tg_runtime or {"status": "disconnected", "bot_username": "", "error": ""}),
+                **tg_rt,
             },
             "whatsapp": {
                 "enabled": bool(wa.get("enabled", False)),
@@ -225,5 +280,11 @@ class ChannelConfigStore:
                 "active_agent_id": str(wa.get("active_agent_id") or "default"),
                 "notify_proactive": bool(wa.get("notify_proactive", True)),
                 **(wa_runtime or {"status": "disconnected", "listening_port": 0, "error": ""}),
+            },
+            "web_remote": {
+                "enabled": bool(wr.get("enabled", False)),
+                "port": int(wr.get("port") or 8788),
+                "active_agent_id": str(wr.get("active_agent_id") or "default"),
+                **(web_runtime or {"status": "disconnected", "listening_port": 0, "url": "", "qr_data_url": "", "error": ""}),
             },
         }

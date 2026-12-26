@@ -96,6 +96,20 @@ const waDisconnectBtn = document.getElementById("waDisconnectBtn");
 const waPairingCode = document.getElementById("waPairingCode");
 const waNewCodeBtn = document.getElementById("waNewCodeBtn");
 const waPeersList = document.getElementById("waPeersList");
+const pendingPhonesBox = document.getElementById("pendingPhonesBox");
+const pendingPhonesList = document.getElementById("pendingPhonesList");
+const webRemoteStatusChip = document.getElementById("webRemoteStatusChip");
+const webRemoteToggleBtn = document.getElementById("webRemoteToggleBtn");
+const webRemoteNewTokenBtn = document.getElementById("webRemoteNewTokenBtn");
+const webRemoteQrWrap = document.getElementById("webRemoteQrWrap");
+const webRemoteQrImg = document.getElementById("webRemoteQrImg");
+const webRemoteUrlText = document.getElementById("webRemoteUrlText");
+const tgQrWrap = document.getElementById("tgQrWrap");
+const tgQrImg = document.getElementById("tgQrImg");
+const tgOpenBotBtn = document.getElementById("tgOpenBotBtn");
+const tgBotFatherBtn = document.getElementById("tgBotFatherBtn");
+let lastTgDeepLink = "";
+let lastWebRemoteEnabled = false;
 const proactiveBanner = document.getElementById("proactiveBanner");
 const proactiveBannerTitle = document.getElementById("proactiveBannerTitle");
 const proactiveBannerMsg = document.getElementById("proactiveBannerMsg");
@@ -1079,7 +1093,11 @@ window.myagent.onEvent((ev) => {
       duetState.pending_drafts = (p.briefing.pending_drafts || []).length;
       renderDuetHub(duetState);
     }
-    showProactiveBanner(p.title || "Proactive Update", p.message || "A new briefing is ready.", "briefing");
+    showProactiveBanner(
+      p.title || "Proactive Update",
+      p.message || "A new briefing is ready.",
+      p.kind === "pairing_request" ? "channels" : "briefing"
+    );
   } else if (ev.type === "duet.open_hub") {
     openDuetHub(p.tab || "briefing");
   } else if (ev.type === "plan.update") {
@@ -1560,8 +1578,69 @@ function renderChannelsPanel(channels) {
   if (!channels) return;
   const tg = channels.telegram || {};
   const wa = channels.whatsapp || {};
-  const anyConnected = tg.status === "connected" || wa.status === "connected";
+  const wr = channels.web_remote || {};
+  const pendingReqs = Array.isArray(channels.pending_requests) ? channels.pending_requests : [];
+  const anyConnected = tg.status === "connected" || wa.status === "connected" || wr.status === "connected";
   if (duetChannelsDot) duetChannelsDot.classList.toggle("hidden", !anyConnected);
+
+  // Pending 1-click phone approval cards
+  if (pendingPhonesBox && pendingPhonesList) {
+    pendingPhonesList.innerHTML = "";
+    pendingPhonesBox.classList.toggle("hidden", pendingReqs.length === 0);
+    for (const req of pendingReqs) {
+      const row = document.createElement("div");
+      row.className = "peer-row";
+      const info = document.createElement("span");
+      info.textContent = `${String(req.channel || "").toUpperCase()} · ${req.sender_name || req.peer_id} ("${req.preview || ""}")`;
+      const btns = document.createElement("div");
+      btns.className = "duet-item-actions";
+      const allowBtn = document.createElement("button");
+      allowBtn.type = "button";
+      allowBtn.className = "btn primary btn-xs";
+      allowBtn.textContent = "Allow This Phone";
+      allowBtn.addEventListener("click", () => window.myagent.channelApprovePending(req.channel, req.peer_id));
+      const ignBtn = document.createElement("button");
+      ignBtn.type = "button";
+      ignBtn.className = "btn ghost btn-xs";
+      ignBtn.textContent = "Ignore";
+      ignBtn.addEventListener("click", () => window.myagent.channelDismissPending(req.channel, req.peer_id));
+      btns.appendChild(allowBtn);
+      btns.appendChild(ignBtn);
+      row.appendChild(info);
+      row.appendChild(btns);
+      pendingPhonesList.appendChild(row);
+    }
+  }
+
+  // Offline Wi-Fi Phone Remote card
+  lastWebRemoteEnabled = wr.status === "connected";
+  if (webRemoteStatusChip) {
+    webRemoteStatusChip.className = `status-chip ${wr.status || "disconnected"}`;
+    webRemoteStatusChip.textContent =
+      wr.status === "connected"
+        ? `Ready :${wr.listening_port || wr.port || 8788}`
+        : wr.status === "error"
+          ? `Error: ${wr.error || "failed"}`.slice(0, 40)
+          : "Off";
+  }
+  if (webRemoteToggleBtn) {
+    webRemoteToggleBtn.textContent = lastWebRemoteEnabled ? "Stop Phone Remote" : "Start Phone Remote";
+    webRemoteToggleBtn.className = lastWebRemoteEnabled ? "btn secondary btn-xs" : "btn primary btn-xs";
+  }
+  if (webRemoteQrWrap && webRemoteQrImg && webRemoteUrlText) {
+    const hasQr = lastWebRemoteEnabled && Boolean(wr.qr_data_url);
+    webRemoteQrWrap.classList.toggle("hidden", !lastWebRemoteEnabled);
+    if (hasQr) webRemoteQrImg.src = wr.qr_data_url;
+    webRemoteUrlText.textContent = wr.url || "";
+  }
+
+  // Telegram 1-scan auto-pair QR code
+  lastTgDeepLink = tg.tg_deep_link || "";
+  if (tgQrWrap && tgQrImg) {
+    const showTgQr = tg.status === "connected" && Boolean(tg.tg_qr_data_url);
+    tgQrWrap.classList.toggle("hidden", !showTgQr);
+    if (showTgQr) tgQrImg.src = tg.tg_qr_data_url;
+  }
 
   if (tgStatusChip) {
     tgStatusChip.className = `status-chip ${tg.status || "disconnected"}`;
@@ -1642,6 +1721,24 @@ if (waDisconnectBtn) {
 }
 if (waNewCodeBtn) {
   waNewCodeBtn.addEventListener("click", () => window.myagent.channelRegeneratePairing("whatsapp"));
+}
+if (webRemoteToggleBtn) {
+  webRemoteToggleBtn.addEventListener("click", () =>
+    window.myagent.channelConfigureWebRemote({ enabled: !lastWebRemoteEnabled })
+  );
+}
+if (webRemoteNewTokenBtn) {
+  webRemoteNewTokenBtn.addEventListener("click", () => window.myagent.channelRegenerateWebToken());
+}
+if (tgOpenBotBtn) {
+  tgOpenBotBtn.addEventListener("click", () => {
+    if (lastTgDeepLink && window.myagent.openExternal) window.myagent.openExternal(lastTgDeepLink);
+  });
+}
+if (tgBotFatherBtn) {
+  tgBotFatherBtn.addEventListener("click", () => {
+    if (window.myagent.openExternal) window.myagent.openExternal("https://t.me/BotFather");
+  });
 }
 
 if (duetHubBtn) duetHubBtn.addEventListener("click", () => openDuetHub(activeDuetTab));
