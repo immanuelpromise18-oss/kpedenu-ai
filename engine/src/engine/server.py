@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import sys
 import uuid
@@ -51,13 +52,15 @@ from engine.memory import MemoryStore
 from engine.protocol import Event
 from engine.providers import ModelRouter
 from engine.safety import ApprovalDecision, PolicyVerdict, SentinelPolicy
-from engine.scheduler import JobScheduler
+from engine.scheduler import JobScheduler, ProactiveHeartbeat
 from engine.skills import SkillRegistry
 from engine.tools import ToolRegistry, register_builtin_tools
 from engine.tools.app_knowledge import register_app_knowledge_tools
 from engine.tools.computer_tools import register_computer_tools
 from engine.tools.data_tools import register_data_tools
+from engine.tools.duet_tools import register_duet_tools
 from engine.tools.hands_and_factory import register_hands_and_factory_tools
+from engine.tools.mcp_manager import MCPManager
 from engine.tools.music_tools import register_music_tools
 from engine.tools.research_tools import register_research_tools
 from engine.tools.video_learner import register_video_learner_tools
@@ -81,6 +84,15 @@ async def serve_stdio() -> None:
     wayland_client = WaylandPortalClient(memory=memory)
 
     sentinel = SentinelPolicy(config.workspace_dir)
+    saved_trust_raw = memory.get_state("trust_levels_json")
+    if saved_trust_raw:
+        try:
+            sentinel.load_trust_levels(json.loads(saved_trust_raw))
+        except Exception:  # noqa: BLE001
+            pass
+
+    mcp_manager = MCPManager(config.db_path.parent / "mcp_servers.json")
+    active_chat_turns = 0
     router = ModelRouter(config.providers)
     loop = AgentLoop(
         config,
@@ -164,6 +176,57 @@ async def serve_stdio() -> None:
     register_data_tools(tools, computer=computer, workspace_getter=lambda: active_workspace, repo_root=config.repo_root)
     register_music_tools(tools, workspace_getter=lambda: active_workspace, emit_overlay=emit)
     register_app_knowledge_tools(tools, memory_dir=config.memory_dir)
+    register_duet_tools(tools, scheduler, emit=emit)
+
+    async def _emit_duet_state() -> None:
+        briefing = scheduler.generate_briefing_data()
+        drafts_all = scheduler.list_drafts("all")
+        await emit(
+            Event(
+                "duet.state",
+                "",
+                {
+                    "briefing": briefing,
+                    "drafts": drafts_all,
+                    "pending_drafts": len(briefing["pending_drafts"]),
+                    "jobs": briefing["active_jobs"],
+                    "online_queue": briefing["online_queue"],
+                    "trust_levels": sentinel.get_trust_levels(),
+                    "connectors": mcp_manager.list_connectors(),
+                },
+            )
+        )
+
+    async def _auto_deny_bg(_tool: str, _args: dict[str, Any], _verdict: PolicyVerdict) -> ApprovalDecision:
+        return ApprovalDecision.DENY
+
+    async def _run_scheduled_job(job: dict[str, Any]) -> str:
+        from dataclasses import replace
+
+        bg_config = replace(config, max_steps=min(6, config.max_steps))
+        bg_loop = AgentLoop(bg_config, router, memory, skills, tools, sentinel)
+        target_agent = str(job.get("agent_id") or "default")
+        bg_sid = memory.create_session(agent_id=target_agent, title=f"Scheduled: {job.get('name', 'Job')}")
+        prompt_text = str(job.get("prompt") or "").strip() or "Generate today's concise daily briefing."
+        return await bg_loop.run_turn(
+            bg_sid,
+            prompt_text,
+            emit=lambda _ev: asyncio.sleep(0),
+            request_approval=_auto_deny_bg,
+            prefer_local=False,
+            agent_id=target_agent,
+        )
+
+    heartbeat = ProactiveHeartbeat(
+        scheduler,
+        memory,
+        emit=emit,
+        run_job_fn=_run_scheduled_job,
+        is_busy_fn=lambda: active_chat_turns > 0,
+        tick_seconds=30.0,
+    )
+    heartbeat.start()
+    asyncio.create_task(mcp_manager.connect_enabled(tools))
 
     reader = asyncio.StreamReader(limit=16 * 1024 * 1024)
     protocol = asyncio.StreamReaderProtocol(reader)
@@ -197,6 +260,157 @@ async def serve_stdio() -> None:
                     await emit(Event("status", ev.session_id, {"reloaded": True, "agents": factory.list_agents()}))
                 elif ev.type == "computer.user_command":
                     asyncio.create_task(computer.run_terminal(str(ev.payload.get("command", ""))))
+                elif ev.type == "duet.get_state":
+                    await _emit_duet_state()
+                elif ev.type == "duet.draft_update":
+                    did = str(ev.payload.get("draft_id") or "")
+                    scheduler.update_draft(
+                        did,
+                        recipient=ev.payload.get("recipient"),
+                        subject=ev.payload.get("subject"),
+                        body=ev.payload.get("body"),
+                        priority=ev.payload.get("priority"),
+                    )
+                    await _emit_duet_state()
+                elif ev.type == "duet.draft_resolve":
+                    did = str(ev.payload.get("draft_id") or "")
+                    decision = str(ev.payload.get("decision") or "discarded").lower()
+                    note = ""
+                    if decision == "approved":
+                        draft = scheduler.get_draft(did)
+                        if draft is not None:
+                            out_dir = active_workspace / "docs" / "approved_drafts"
+                            out_dir.mkdir(parents=True, exist_ok=True)
+                            safe_chan = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in str(draft.get("channel") or "draft"))
+                            out_file = out_dir / f"{did}_{safe_chan}.md"
+                            md_lines = [
+                                f"# Approved Draft ({draft.get('channel', 'message')})",
+                                f"- **To:** {draft.get('recipient') or 'N/A'}",
+                                f"- **Subject:** {draft.get('subject') or 'N/A'}",
+                                f"- **Priority:** {draft.get('priority', 'normal')}",
+                                "",
+                                str(draft.get("body") or ""),
+                                "",
+                            ]
+                            out_file.write_text("\n".join(md_lines), encoding="utf-8")
+                            connected = [c["name"] for c in mcp_manager.list_connectors() if c.get("status") == "connected"]
+                            if connected:
+                                note = f"Saved to {out_file} (connected MCP: {', '.join(connected)})."
+                            else:
+                                note = f"Saved to {out_file}. Connect Gmail/Calendar MCP to auto-send directly."
+                    scheduler.resolve_draft(did, decision, result_note=note)
+                    await _emit_duet_state()
+                elif ev.type == "duet.job_create":
+                    name = str(ev.payload.get("name") or "").strip()
+                    schedule = str(ev.payload.get("schedule") or "").strip()
+                    prompt = str(ev.payload.get("prompt") or "").strip()
+                    j_agent = str(ev.payload.get("agent_id") or "default").strip() or "default"
+                    if name and schedule and prompt:
+                        scheduler.create_job(name, schedule, prompt, agent_id=j_agent)
+                    await _emit_duet_state()
+                elif ev.type == "duet.job_cancel":
+                    scheduler.cancel_job(str(ev.payload.get("job_id") or ""))
+                    await _emit_duet_state()
+                elif ev.type == "duet.job_run_now":
+                    target_job = scheduler.get_job(str(ev.payload.get("job_id") or ""))
+                    if target_job:
+                        async def _exec_job_now(j: dict[str, Any]) -> None:
+                            scheduler.mark_job_run(str(j["id"]))
+                            st = "completed"
+                            prio = "normal"
+                            try:
+                                summary = await _run_scheduled_job(j)
+                            except Exception as exc:  # noqa: BLE001
+                                summary = f"Failed: {exc}"
+                                st = "error"
+                                prio = "urgent"
+                            scheduler.record_job_run(str(j["id"]), str(j["name"]), summary, status=st, priority=prio)
+                            await emit(
+                                Event(
+                                    "duet.proactive",
+                                    "",
+                                    {
+                                        "kind": "job_completed",
+                                        "job_id": str(j["id"]),
+                                        "title": f"Briefing Ready: {j['name']}",
+                                        "message": str(summary)[:240],
+                                        "briefing": scheduler.generate_briefing_data(),
+                                        "notify": True,
+                                    },
+                                )
+                            )
+                            await _emit_duet_state()
+
+                        asyncio.create_task(_exec_job_now(target_job))
+                elif ev.type == "duet.queue_run":
+                    task_id = str(ev.payload.get("task_id") or "")
+                    q_task = memory.get_online_task(task_id)
+                    if q_task:
+                        async def _exec_queued(qt: dict[str, Any]) -> None:
+                            memory.update_online_task_status(str(qt["id"]), "running")
+                            await _emit_duet_state()
+                            st = "done"
+                            prio = "normal"
+                            try:
+                                summary = await _run_scheduled_job(
+                                    {
+                                        "name": qt["title"],
+                                        "agent_id": "default",
+                                        "prompt": f"Complete this queued online task now: {qt['title']}\n\nDetails: {qt['instructions']}",
+                                    }
+                                )
+                            except Exception as exc:  # noqa: BLE001
+                                summary = f"Queued task failed: {exc}"
+                                st = "failed"
+                                prio = "urgent"
+                            memory.update_online_task_status(str(qt["id"]), st)
+                            scheduler.record_job_run(str(qt["id"]), str(qt["title"]), summary, status=st, priority=prio)
+                            await emit(
+                                Event(
+                                    "duet.proactive",
+                                    "",
+                                    {
+                                        "kind": "queue_completed",
+                                        "title": f"Queued Task {st.title()}: {qt['title']}",
+                                        "message": str(summary)[:240],
+                                        "briefing": scheduler.generate_briefing_data(),
+                                        "notify": True,
+                                    },
+                                )
+                            )
+                            await _emit_duet_state()
+
+                        asyncio.create_task(_exec_queued(q_task))
+                elif ev.type == "duet.queue_dismiss":
+                    memory.update_online_task_status(str(ev.payload.get("task_id") or ""), "dismissed")
+                    await _emit_duet_state()
+                elif ev.type == "duet.trust_set":
+                    cat = str(ev.payload.get("category") or "")
+                    lvl = str(ev.payload.get("level") or "")
+                    try:
+                        updated = sentinel.set_trust_level(cat, lvl)
+                        memory.set_state("trust_levels_json", json.dumps(updated))
+                    except ValueError as exc:
+                        await emit(Event("error", "", {"reason": str(exc)}))
+                    await _emit_duet_state()
+                elif ev.type == "duet.connector_toggle":
+                    cid = str(ev.payload.get("id") or "")
+                    enabled = bool(ev.payload.get("enabled", False))
+                    await mcp_manager.toggle(cid, enabled, tools)
+                    await _emit_duet_state()
+                elif ev.type == "duet.connector_save":
+                    try:
+                        cfg = mcp_manager.upsert_connector(dict(ev.payload or {}))
+                        if cfg.get("enabled"):
+                            await mcp_manager.connect(str(cfg["id"]), tools)
+                    except Exception as exc:  # noqa: BLE001
+                        await emit(Event("error", "", {"reason": f"Connector error: {exc}"}))
+                    await _emit_duet_state()
+                elif ev.type == "duet.connector_delete":
+                    cid = str(ev.payload.get("id") or "")
+                    await mcp_manager.disconnect(cid, tools)
+                    mcp_manager.delete_connector(cid)
+                    await _emit_duet_state()
                 elif ev.type == "desktop.connect":
                     async def _do_connect_desktop() -> None:
                         res = await wayland_client.ensure_connected()
@@ -364,6 +578,8 @@ async def serve_stdio() -> None:
                         active_agent: str,
                         speak_reply: bool,
                     ) -> None:
+                        nonlocal active_chat_turns
+                        active_chat_turns += 1
                         await emit(Event("status", session_id, {"thinking": True, "agent_id": active_agent}))
                         try:
                             answer = await loop.run_turn(
@@ -379,12 +595,15 @@ async def serve_stdio() -> None:
                         except Exception as exc:  # noqa: BLE001
                             await emit(Event("error", session_id, {"reason": str(exc)}))
                         finally:
+                            active_chat_turns = max(0, active_chat_turns - 1)
                             await emit(Event("status", session_id, {"thinking": False, "agent_id": active_agent}))
 
                     asyncio.create_task(_run_safe(sid, text, prefer_local, agent_id, voice_mode))
             except Exception as exc:  # noqa: BLE001
                 await emit(Event("error", "", {"reason": f"Engine input error: {exc}"}))
     finally:
+        await heartbeat.stop()
+        await mcp_manager.close_all()
         await wayland_client.close()
         await computer.close()
 

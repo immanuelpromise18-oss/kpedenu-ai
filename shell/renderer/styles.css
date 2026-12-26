@@ -945,3 +945,289 @@ textarea:focus { outline: none; }
   font-size: 12.5px;
   white-space: nowrap;
 }
+
+/* Claude Duet Proactive Hub, Banner & Live Goal Checklist */
+.duet-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+.duet-badge.hidden, .tab-pill.hidden { display: none; }
+.tab-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  margin-left: 5px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.9);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.proactive-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.16), rgba(91, 140, 255, 0.16));
+  border-bottom: 1px solid rgba(91, 140, 255, 0.35);
+  font-size: 12.5px;
+}
+.proactive-banner.hidden { display: none; }
+.proactive-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.proactive-banner-text span {
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.proactive-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.plan-checklist {
+  max-width: 820px;
+  width: 100%;
+  margin: 0 auto 8px;
+  padding: 10px 14px;
+  background: rgba(15, 22, 41, 0.92);
+  border: 1px solid rgba(91, 140, 255, 0.32);
+  border-radius: var(--radius-md);
+}
+.plan-checklist.hidden { display: none; }
+.plan-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.plan-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #bfdbfe;
+  letter-spacing: 0.02em;
+}
+.plan-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.plan-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.plan-step.done { color: #86efac; text-decoration: line-through; opacity: 0.85; }
+.plan-step.in_progress { color: #93c5fd; font-weight: 600; }
+.plan-step.blocked { color: #fca5a5; }
+.plan-icon { width: 14px; text-align: center; font-weight: 700; }
+
+.duet-modal-card {
+  width: 820px;
+  max-width: 95vw;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+}
+.duet-header-title { display: flex; align-items: center; gap: 10px; }
+.duet-header-title h3 { margin: 0; }
+.duet-header-actions { display: flex; align-items: center; gap: 6px; }
+.duet-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 14px 0 12px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+  flex-wrap: wrap;
+}
+.duet-tab {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  border-radius: var(--radius-sm);
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.duet-tab:hover { color: var(--text); background: rgba(148, 163, 184, 0.1); }
+.duet-tab.active {
+  color: #f8fafc;
+  background: rgba(91, 140, 255, 0.18);
+  border-color: rgba(91, 140, 255, 0.45);
+}
+.duet-body {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 220px;
+  padding-right: 4px;
+}
+.duet-panel.hidden, .duet-section.hidden { display: none; }
+.duet-section {
+  margin-bottom: 16px;
+}
+.duet-section h4 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #93c5fd;
+}
+.duet-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.duet-hint {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 0 0 12px;
+  line-height: 1.45;
+}
+.duet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.duet-item-card {
+  background: #060a14;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.duet-item-card.urgent {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(127, 29, 29, 0.14);
+}
+.duet-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.duet-item-title { font-size: 13px; font-weight: 600; color: #f1f5f9; }
+.duet-item-meta { font-size: 11.5px; color: var(--muted); }
+.duet-item-body {
+  font-size: 12.5px;
+  color: #cbd5e1;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.duet-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.duet-inline-form {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr 1.5fr auto;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.duet-connector-form {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr auto;
+  gap: 8px;
+}
+.duet-draft-textarea {
+  width: 100%;
+  min-height: 82px;
+  resize: vertical;
+  background: #04070f;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.duet-draft-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 8px;
+}
+.duet-trust-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.duet-trust-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #060a14;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+}
+.duet-trust-row .select-input { width: 170px; }
+.duet-safety-lock {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(245, 166, 35, 0.1);
+  border: 1px solid rgba(245, 166, 35, 0.35);
+  font-size: 12px;
+  color: #fde68a;
+  line-height: 1.5;
+}
+.status-chip {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+.status-chip.connected, .status-chip.approved, .status-chip.completed, .status-chip.done {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+}
+.status-chip.urgent, .status-chip.error, .status-chip.failed, .status-chip.discarded {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+}
+.status-chip.pending {
+  background: rgba(245, 166, 35, 0.18);
+  color: #fcd34d;
+}
+@media (max-width: 720px) {
+  .duet-inline-form, .duet-connector-form, .duet-draft-grid { grid-template-columns: 1fr; }
+}

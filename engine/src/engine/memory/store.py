@@ -370,3 +370,22 @@ class MemoryStore:
             (status,),
         ).fetchall()
         return [dict(r) for r in rows]
+
+    def get_online_task(self, task_id: str) -> dict[str, Any] | None:
+        if not task_id:
+            return None
+        row = self._conn.execute(
+            "SELECT id, title, instructions, status, created_at FROM pending_online_queue WHERE id = ?",
+            (task_id,),
+        ).fetchone()
+        return dict(row) if row else None
+
+    def update_online_task_status(self, task_id: str, status: str) -> bool:
+        if not task_id or not status:
+            return False
+        cur = self._conn.execute(
+            "UPDATE pending_online_queue SET status = ? WHERE id = ?",
+            (status, task_id),
+        )
+        self._conn.commit()
+        return cur.rowcount > 0

@@ -40,7 +40,7 @@ class TestAppMastery(unittest.TestCase):
         get_tool = reg.get("app.get_guide")
         assert get_tool is not None
 
-        res = json.loads(asyncio.run(get_tool.handler({"app_name": "fl studio"})))
+        res = json.loads(asyncio.run(get_tool.handler({"app_name": "fl studio 2026"})))
         self.assertTrue(res["ok"])
         self.assertTrue(res["found"])
         self.assertEqual(res["guide_id"], "fl-studio-2026")

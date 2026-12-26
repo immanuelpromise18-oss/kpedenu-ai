@@ -108,7 +108,11 @@ class AgentLoop:
             "  2) Call `desktop.see_screen(question='Describe the app window and exact (x, y) coordinates of the controls I need')` to inspect the live screen. If the app is still loading, call `desktop.wait(seconds=3)` and then `desktop.see_screen` again.\n"
             "  3) Actually operate the real UI using `desktop.click(x, y, caption=...)`, `desktop.type(text, submit=...)`, `desktop.press_keys(keys)`, and `desktop.scroll(steps)`, calling `desktop.see_screen` after each major step until the task is genuinely completed inside the real app.\n"
             "  4) If `desktop.see_screen` reports GNOME screen-sharing permission was declined or timed out, stop honestly and ask the user to enable **Allow Remote Interaction** and click **Share** in the GNOME dialog.\n"
-            "- **Only queue an offline task (`queue.add_online_task`) if a tool actually fails due to no internet connection** — never claim you are offline when online tools work."
+            "- **Only queue an offline task (`queue.add_online_task`) if a tool actually fails due to no internet connection** — never claim you are offline when online tools work.\n\n"
+            "## Proactive Partner & Draft-First Rules (Claude Duet Mode)\n"
+            "- **Live Goal Checklist:** For multi-step tasks (3+ steps), call `plan.update(title, steps)` at the start and update step statuses (`pending` → `in_progress` → `done`) as you progress so the user watches live progress.\n"
+            "- **Draft-First Inbox:** Whenever preparing an email, client outreach message, WhatsApp/SMS reply, calendar invite, or social media post, call `draft.create(channel, recipient, subject, body, priority)` so the user can review, edit, and approve it inside **Duet Hub → Drafts Inbox**. NEVER claim a draft was sent.\n"
+            "- **Scheduled Briefings:** When asked for recurring daily/hourly checks or briefings, call `job.create(name, schedule, prompt)` using `daily HH:MM` (e.g. `daily 07:30`) or `every Nh` / `every Nm`."
         )
         md_mem = self.memory.load_markdown_context()
         if md_mem:

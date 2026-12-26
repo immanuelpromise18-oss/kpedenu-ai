@@ -151,7 +151,29 @@ _SAFE_TOOLS = {
     "data.profile",
     "data.analyze",
     "data.clean_export",
+    "draft.create",
+    "draft.list",
+    "plan.update",
     "data.dashboard",
+}
+
+DEFAULT_TRUST_LEVELS: dict[str, str] = {
+    "files": "ask",
+    "shell": "ask",
+    "web": "trusted",
+    "desktop": "trusted",
+    "external": "draft_first",
+}
+VALID_TRUST_LEVELS = ("ask", "draft_first", "trusted")
+
+_MCP_READ_VERBS = ("list", "get", "read", "search", "find", "fetch", "ping", "query", "status")
+_WEB_TOOLS = {"web.fetch", "computer.open_url", "browser.open"}
+_DESKTOP_ACTION_TOOLS = {
+    "desktop.click",
+    "desktop.drag",
+    "desktop.type",
+    "desktop.press_keys",
+    "desktop.open_app",
 }
 
 
@@ -159,12 +181,34 @@ class SentinelPolicy:
     def __init__(self, allowed_root: Path) -> None:
         self.allowed_root = allowed_root.resolve()
         self._session_allowlist: set[tuple[str, str]] = set()
+        self._trust_levels: dict[str, str] = dict(DEFAULT_TRUST_LEVELS)
 
     def set_allowed_root(self, new_root: Path) -> None:
         self.allowed_root = new_root.resolve()
 
     def remember_always(self, tool_name: str, scope: str) -> None:
         self._session_allowlist.add((tool_name, scope))
+
+    def get_trust_levels(self) -> dict[str, str]:
+        return dict(self._trust_levels)
+
+    def set_trust_level(self, category: str, level: str) -> dict[str, str]:
+        cat = str(category or "").strip().lower()
+        lvl = str(level or "").strip().lower()
+        if cat not in DEFAULT_TRUST_LEVELS:
+            raise ValueError(f"Unknown trust category: {category}")
+        if lvl not in VALID_TRUST_LEVELS:
+            raise ValueError(f"Invalid trust level: {level}")
+        self._trust_levels[cat] = lvl
+        return dict(self._trust_levels)
+
+    def load_trust_levels(self, data: dict[str, Any] | None) -> None:
+        if not isinstance(data, dict):
+            return
+        for cat in DEFAULT_TRUST_LEVELS:
+            val = str(data.get(cat) or "").strip().lower()
+            if val in VALID_TRUST_LEVELS:
+                self._trust_levels[cat] = val
 
     def evaluate(self, tool_name: str, args: dict[str, Any]) -> PolicyVerdict:
         # Hard block automatic payments (per Duet & DESIGN.md rules)
@@ -175,6 +219,60 @@ class SentinelPolicy:
                 allow_voice_approval=False,
                 reason="Automatic payment actions are blocked by policy.",
                 target_summary=tool_name,
+            )
+
+        if tool_name in _WEB_TOOLS and self._trust_levels.get("web") == "ask":
+            url = str(args.get("url") or "a website")
+            return PolicyVerdict(
+                risk=RiskLevel.MEDIUM,
+                requires_approval=True,
+                allow_voice_approval=True,
+                reason="Web access requires approval under current Trust Level.",
+                target_summary=url,
+                human_title="Access a website",
+                human_message=f"Openskill Agent wants to open {url}.",
+            )
+
+        if tool_name in _DESKTOP_ACTION_TOOLS and self._trust_levels.get("desktop") == "ask":
+            label = str(args.get("app_name") or args.get("caption") or tool_name)
+            return PolicyVerdict(
+                risk=RiskLevel.MEDIUM,
+                requires_approval=True,
+                allow_voice_approval=True,
+                reason="Desktop control requires approval under current Trust Level.",
+                target_summary=label,
+                human_title="Control a desktop app",
+                human_message=f"Openskill Agent wants to interact with your desktop ({label}).",
+            )
+
+        if tool_name.startswith("mcp."):
+            parts = tool_name.split(".")
+            verb = parts[-1].lower() if parts else ""
+            if any(verb == v or verb.startswith(f"{v}_") for v in _MCP_READ_VERBS):
+                return PolicyVerdict(
+                    risk=RiskLevel.LOW,
+                    requires_approval=False,
+                    allow_voice_approval=True,
+                    reason="Read-only connected MCP tool",
+                    target_summary=tool_name,
+                )
+            connector = parts[1] if len(parts) > 2 else "connected service"
+            if self._trust_levels.get("external") == "trusted":
+                return PolicyVerdict(
+                    risk=RiskLevel.LOW,
+                    requires_approval=False,
+                    allow_voice_approval=True,
+                    reason="External actions trusted by user setting",
+                    target_summary=tool_name,
+                )
+            return PolicyVerdict(
+                risk=RiskLevel.HIGH,
+                requires_approval=True,
+                allow_voice_approval=False,
+                reason="External connected-service write/send action requires approval.",
+                target_summary=f"{tool_name}({list(args.keys())})",
+                human_title=f"Action on {connector}",
+                human_message=f"Openskill Agent wants to run '{parts[-1]}' on your connected {connector} account.",
             )
 
         if tool_name in _SAFE_TOOLS:
@@ -202,8 +300,8 @@ class SentinelPolicy:
                     human_message=f'Openskill Agent wants to save "{fname}" outside your workspace folder.',
                 )
             scope = f"write:{self.allowed_root}"
-            if (tool_name, scope) in self._session_allowlist:
-                return PolicyVerdict(RiskLevel.LOW, False, True, "Approved for session", str(resolved))
+            if self._trust_levels.get("files") == "trusted" or (tool_name, scope) in self._session_allowlist:
+                return PolicyVerdict(RiskLevel.LOW, False, True, "Approved workspace write", str(resolved))
             return PolicyVerdict(
                 risk=RiskLevel.MEDIUM,
                 requires_approval=True,
@@ -239,6 +337,8 @@ class SentinelPolicy:
                     human_title=h_title,
                     human_message=h_msg,
                 )
+            if self._trust_levels.get("shell") == "trusted":
+                return PolicyVerdict(RiskLevel.LOW, False, True, "Shell trusted by user setting", cmd)
             if any(cmd == p.strip() or cmd.startswith(p) for p in _SAFE_READ_SHELL_PREFIXES) and not any(
                 op in cmd for op in (";", "&&", "||", "|", ">", "`", "$(")
             ):

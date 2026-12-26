@@ -49,6 +49,40 @@ const attachBtn = document.getElementById("attachBtn");
 const sidebarUploadBtn = document.getElementById("sidebarUploadBtn");
 const uploadsList = document.getElementById("uploadsList");
 const attachmentBar = document.getElementById("attachmentBar");
+const duetHubBtn = document.getElementById("duetHubBtn");
+const duetBadge = document.getElementById("duetBadge");
+const duetModal = document.getElementById("duetModal");
+const duetCloseBtn = document.getElementById("duetCloseBtn");
+const duetRefreshBtn = document.getElementById("duetRefreshBtn");
+const duetDraftsTabCount = document.getElementById("duetDraftsTabCount");
+const duetUrgentSection = document.getElementById("duetUrgentSection");
+const duetUrgentList = document.getElementById("duetUrgentList");
+const duetQueueList = document.getElementById("duetQueueList");
+const duetJobForm = document.getElementById("duetJobForm");
+const duetJobName = document.getElementById("duetJobName");
+const duetJobSchedule = document.getElementById("duetJobSchedule");
+const duetJobPrompt = document.getElementById("duetJobPrompt");
+const duetJobsList = document.getElementById("duetJobsList");
+const duetRunsList = document.getElementById("duetRunsList");
+const duetDraftsList = document.getElementById("duetDraftsList");
+const duetConnectorsList = document.getElementById("duetConnectorsList");
+const duetConnectorForm = document.getElementById("duetConnectorForm");
+const mcpNameInput = document.getElementById("mcpNameInput");
+const mcpCmdInput = document.getElementById("mcpCmdInput");
+const mcpEnvInput = document.getElementById("mcpEnvInput");
+const duetTrustList = document.getElementById("duetTrustList");
+const proactiveBanner = document.getElementById("proactiveBanner");
+const proactiveBannerTitle = document.getElementById("proactiveBannerTitle");
+const proactiveBannerMsg = document.getElementById("proactiveBannerMsg");
+const proactiveOpenBtn = document.getElementById("proactiveOpenBtn");
+const proactiveDismissBtn = document.getElementById("proactiveDismissBtn");
+const planChecklist = document.getElementById("planChecklist");
+const planTitle = document.getElementById("planTitle");
+const planSteps = document.getElementById("planSteps");
+const planDismissBtn = document.getElementById("planDismissBtn");
+
+let duetState = null;
+let activeDuetTab = "briefing";
 
 let activeAudio = null;
 let termStarted = false;
@@ -889,6 +923,15 @@ window.myagent.onEvent((ev) => {
       else if (p.tool === "data.analyze") label = "Running data aggregation and analysis...";
       else if (p.tool === "data.clean_export") label = "Cleaning and exporting spreadsheet...";
       else if (p.tool === "data.dashboard") label = "Building live visual data dashboard...";
+      else if (p.tool === "draft.create") label = "Saving draft to your Duet Inbox...";
+      else if (p.tool === "draft.list") label = "Checking your Duet Drafts Inbox...";
+      else if (p.tool === "plan.update") label = "Updating goal checklist...";
+      else if (p.tool === "job.create") label = "Scheduling proactive briefing...";
+      else if (p.tool === "briefing.generate") label = "Preparing your daily briefing...";
+      else if (p.tool && p.tool.startsWith("mcp.")) {
+        const mcpParts = p.tool.split(".");
+        label = `Using connected ${mcpParts[1] || "MCP"} tool...`;
+      }
       else if (isTermTool) label = "Working on task...";
     }
     brainStatus.textContent = label;
@@ -987,6 +1030,35 @@ window.myagent.onEvent((ev) => {
         addBubble("tool", `Active project: ${p.active_project.name} (${p.active_project.folder_path || ""})`);
       }
     }
+  } else if (ev.type === "duet.state") {
+    duetState = p;
+    renderDuetHub(p);
+  } else if (ev.type === "duet.drafts") {
+    if (!duetState) duetState = {};
+    duetState.drafts = Array.isArray(p.drafts) ? p.drafts : [];
+    duetState.pending_drafts = Number(p.pending_count || 0);
+    renderDuetHub(duetState);
+    if (p.new_draft) {
+      showProactiveBanner(
+        "New Draft Ready for Review",
+        `${p.new_draft.subject || p.new_draft.channel || "Message"} saved in Drafts Inbox (not sent yet).`,
+        "drafts"
+      );
+    }
+  } else if (ev.type === "duet.proactive") {
+    if (p.briefing) {
+      if (!duetState) duetState = {};
+      duetState.briefing = p.briefing;
+      duetState.online_queue = p.briefing.online_queue || [];
+      duetState.jobs = p.briefing.active_jobs || [];
+      duetState.pending_drafts = (p.briefing.pending_drafts || []).length;
+      renderDuetHub(duetState);
+    }
+    showProactiveBanner(p.title || "Proactive Update", p.message || "A new briefing is ready.", "briefing");
+  } else if (ev.type === "duet.open_hub") {
+    openDuetHub(p.tab || "briefing");
+  } else if (ev.type === "plan.update") {
+    renderPlanChecklist(p);
   } else if (ev.type === "done") {
     setLiveStatus("");
   } else if (ev.type === "error") {
@@ -996,9 +1068,481 @@ window.myagent.onEvent((ev) => {
   }
 });
 
-// Load specialist agents, uploaded files, and last project state on startup
+// --- Claude Duet Proactive Hub & Live Goal Checklist ---
+
+const _TRUST_META = [
+  { key: "files", label: "Workspace Files", desc: "Saving or editing files inside your active project folder" },
+  { key: "shell", label: "Terminal Commands", desc: "Non-destructive commands run directly on your laptop" },
+  { key: "web", label: "Web Research", desc: "Opening public websites and fetching pages" },
+  { key: "desktop", label: "Live Desktop Apps", desc: "Opening apps and clicking/typing on your real screen" },
+  { key: "external", label: "External Messages & MCP", desc: "Sending emails, posts, or writes via connected accounts" },
+];
+
+function _makeEmptyHint(text) {
+  const div = document.createElement("div");
+  div.className = "duet-hint";
+  div.textContent = text;
+  return div;
+}
+
+function showProactiveBanner(title, message, targetTab = "briefing") {
+  if (!proactiveBanner) return;
+  proactiveBannerTitle.textContent = title || "Proactive Update";
+  proactiveBannerMsg.textContent = message || "";
+  proactiveBanner.dataset.tab = targetTab;
+  proactiveBanner.classList.remove("hidden");
+}
+
+function openDuetHub(tab = "briefing") {
+  if (!duetModal) return;
+  setActiveDuetTab(tab);
+  duetModal.classList.remove("hidden");
+  if (window.myagent.duetGetState) window.myagent.duetGetState();
+}
+
+function closeDuetHub() {
+  if (duetModal) duetModal.classList.add("hidden");
+}
+
+function setActiveDuetTab(tab) {
+  activeDuetTab = tab;
+  document.querySelectorAll(".duet-tab").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tab === tab);
+  });
+  const panels = {
+    briefing: document.getElementById("duetPanelBriefing"),
+    drafts: document.getElementById("duetPanelDrafts"),
+    connectors: document.getElementById("duetPanelConnectors"),
+    trust: document.getElementById("duetPanelTrust"),
+  };
+  for (const [key, el] of Object.entries(panels)) {
+    if (el) el.classList.toggle("hidden", key !== tab);
+  }
+}
+
+function renderPlanChecklist(data) {
+  if (!planChecklist || !planSteps || !planTitle) return;
+  const steps = Array.isArray(data && data.steps) ? data.steps : [];
+  if (!steps.length) {
+    planChecklist.classList.add("hidden");
+    return;
+  }
+  planTitle.textContent = (data && data.title) || "Goal Progress";
+  planSteps.innerHTML = "";
+  for (const step of steps) {
+    const li = document.createElement("li");
+    const status = String(step.status || "pending").toLowerCase();
+    li.className = `plan-step ${status}`;
+    const icon = document.createElement("span");
+    icon.className = "plan-icon";
+    icon.textContent = status === "done" ? "✓" : status === "in_progress" ? "▸" : status === "blocked" ? "!" : "○";
+    const text = document.createElement("span");
+    text.textContent = step.title || "Step";
+    li.appendChild(icon);
+    li.appendChild(text);
+    planSteps.appendChild(li);
+  }
+  planChecklist.classList.remove("hidden");
+}
+
+function renderDuetHub(state) {
+  if (!state) return;
+  const briefing = state.briefing || {};
+  const urgentItems = Array.isArray(briefing.urgent_items) ? briefing.urgent_items : [];
+  const onlineQueue = Array.isArray(state.online_queue) ? state.online_queue : (briefing.online_queue || []);
+  const jobs = Array.isArray(state.jobs) ? state.jobs : (briefing.active_jobs || []);
+  const runs = Array.isArray(briefing.recent_runs) ? briefing.recent_runs : [];
+  const drafts = Array.isArray(state.drafts) ? state.drafts : [];
+  const pendingDraftsCount = Number(state.pending_drafts ?? drafts.filter((d) => d.status === "pending").length);
+  const connectors = Array.isArray(state.connectors) ? state.connectors : [];
+  const trustLevels = state.trust_levels || {};
+
+  const badgeCount = pendingDraftsCount + onlineQueue.length + urgentItems.length;
+  if (duetBadge) {
+    duetBadge.textContent = String(badgeCount);
+    duetBadge.classList.toggle("hidden", badgeCount <= 0);
+  }
+  if (duetDraftsTabCount) {
+    duetDraftsTabCount.textContent = String(pendingDraftsCount);
+    duetDraftsTabCount.classList.toggle("hidden", pendingDraftsCount <= 0);
+  }
+
+  // Urgent section
+  if (duetUrgentSection && duetUrgentList) {
+    duetUrgentList.innerHTML = "";
+    duetUrgentSection.classList.toggle("hidden", urgentItems.length === 0);
+    for (const item of urgentItems) {
+      const card = document.createElement("div");
+      card.className = "duet-item-card urgent";
+      const top = document.createElement("div");
+      top.className = "duet-item-top";
+      const t = document.createElement("span");
+      t.className = "duet-item-title";
+      t.textContent = item.title || "Urgent item";
+      const chip = document.createElement("span");
+      chip.className = "status-chip urgent";
+      chip.textContent = item.kind === "draft" ? "URGENT DRAFT" : "ALERT";
+      top.appendChild(t);
+      top.appendChild(chip);
+      const detail = document.createElement("div");
+      detail.className = "duet-item-body";
+      detail.textContent = item.detail || "";
+      card.appendChild(top);
+      card.appendChild(detail);
+      duetUrgentList.appendChild(card);
+    }
+  }
+
+  // Offline -> Online queue
+  if (duetQueueList) {
+    duetQueueList.innerHTML = "";
+    if (!onlineQueue.length) {
+      duetQueueList.appendChild(_makeEmptyHint("No offline tasks waiting for internet reconnection."));
+    } else {
+      for (const task of onlineQueue) {
+        const card = document.createElement("div");
+        card.className = "duet-item-card";
+        const top = document.createElement("div");
+        top.className = "duet-item-top";
+        const t = document.createElement("span");
+        t.className = "duet-item-title";
+        t.textContent = task.title || "Queued Task";
+        const chip = document.createElement("span");
+        chip.className = "status-chip pending";
+        chip.textContent = task.status || "pending";
+        top.appendChild(t);
+        top.appendChild(chip);
+        const body = document.createElement("div");
+        body.className = "duet-item-body";
+        body.textContent = task.instructions || "";
+        const actions = document.createElement("div");
+        actions.className = "duet-item-actions";
+        const runBtn = document.createElement("button");
+        runBtn.type = "button";
+        runBtn.className = "btn primary btn-xs";
+        runBtn.textContent = "Run Now";
+        runBtn.addEventListener("click", () => window.myagent.duetRunQueueTask(task.id));
+        const dismissBtn = document.createElement("button");
+        dismissBtn.type = "button";
+        dismissBtn.className = "btn ghost btn-xs";
+        dismissBtn.textContent = "Dismiss";
+        dismissBtn.addEventListener("click", () => window.myagent.duetDismissQueueTask(task.id));
+        actions.appendChild(runBtn);
+        actions.appendChild(dismissBtn);
+        card.appendChild(top);
+        card.appendChild(body);
+        card.appendChild(actions);
+        duetQueueList.appendChild(card);
+      }
+    }
+  }
+
+  // Scheduled Jobs
+  if (duetJobsList) {
+    duetJobsList.innerHTML = "";
+    if (!jobs.length) {
+      duetJobsList.appendChild(_makeEmptyHint("No scheduled jobs yet — add one above (e.g., Morning Plan, daily 07:30)."));
+    } else {
+      for (const job of jobs) {
+        const card = document.createElement("div");
+        card.className = "duet-item-card";
+        const top = document.createElement("div");
+        top.className = "duet-item-top";
+        const t = document.createElement("span");
+        t.className = "duet-item-title";
+        t.textContent = job.name || "Job";
+        const meta = document.createElement("span");
+        meta.className = "duet-item-meta";
+        meta.textContent = `${job.schedule} · ${job.agent_id || "default"}`;
+        top.appendChild(t);
+        top.appendChild(meta);
+        const body = document.createElement("div");
+        body.className = "duet-item-body";
+        body.textContent = job.prompt || "";
+        const actions = document.createElement("div");
+        actions.className = "duet-item-actions";
+        const runBtn = document.createElement("button");
+        runBtn.type = "button";
+        runBtn.className = "btn secondary btn-xs";
+        runBtn.textContent = "Run Now";
+        runBtn.addEventListener("click", () => window.myagent.duetRunJobNow(job.id));
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "btn ghost btn-xs";
+        cancelBtn.textContent = "Remove";
+        cancelBtn.addEventListener("click", () => window.myagent.duetCancelJob(job.id));
+        actions.appendChild(runBtn);
+        actions.appendChild(cancelBtn);
+        card.appendChild(top);
+        card.appendChild(body);
+        card.appendChild(actions);
+        duetJobsList.appendChild(card);
+      }
+    }
+  }
+
+  // Recent Background Runs
+  if (duetRunsList) {
+    duetRunsList.innerHTML = "";
+    if (!runs.length) {
+      duetRunsList.appendChild(_makeEmptyHint("Completed background briefings and queued task summaries will appear here."));
+    } else {
+      for (const run of runs.slice(0, 8)) {
+        const card = document.createElement("div");
+        card.className = "duet-item-card";
+        const top = document.createElement("div");
+        top.className = "duet-item-top";
+        const t = document.createElement("span");
+        t.className = "duet-item-title";
+        t.textContent = run.job_name || "Background run";
+        const chip = document.createElement("span");
+        chip.className = `status-chip ${run.status || "completed"}`;
+        chip.textContent = run.status || "completed";
+        top.appendChild(t);
+        top.appendChild(chip);
+        const body = document.createElement("div");
+        body.className = "duet-item-body";
+        body.textContent = String(run.summary || "").slice(0, 320);
+        card.appendChild(top);
+        card.appendChild(body);
+        duetRunsList.appendChild(card);
+      }
+    }
+  }
+
+  // Drafts Inbox
+  if (duetDraftsList) {
+    duetDraftsList.innerHTML = "";
+    if (!drafts.length) {
+      duetDraftsList.appendChild(_makeEmptyHint("No drafts yet. Ask any specialist to draft an email, outreach message, or social post and it will wait here for your approval."));
+    } else {
+      for (const draft of drafts) {
+        const card = document.createElement("div");
+        card.className = `duet-item-card${draft.priority === "urgent" && draft.status === "pending" ? " urgent" : ""}`;
+        const top = document.createElement("div");
+        top.className = "duet-item-top";
+        const t = document.createElement("span");
+        t.className = "duet-item-title";
+        t.textContent = `${(draft.channel || "message").toUpperCase()} · ${draft.subject || "Untitled Draft"}`;
+        const chip = document.createElement("span");
+        chip.className = `status-chip ${draft.status || "pending"}`;
+        chip.textContent = draft.status || "pending";
+        top.appendChild(t);
+        top.appendChild(chip);
+        card.appendChild(top);
+
+        if (draft.status === "pending") {
+          const grid = document.createElement("div");
+          grid.className = "duet-draft-grid";
+          const toInput = document.createElement("input");
+          toInput.type = "text";
+          toInput.className = "text-input";
+          toInput.placeholder = "Recipient (email, phone, handle)";
+          toInput.value = draft.recipient || "";
+          const subjInput = document.createElement("input");
+          subjInput.type = "text";
+          subjInput.className = "text-input";
+          subjInput.placeholder = "Subject / Title";
+          subjInput.value = draft.subject || "";
+          grid.appendChild(toInput);
+          grid.appendChild(subjInput);
+          const bodyArea = document.createElement("textarea");
+          bodyArea.className = "duet-draft-textarea";
+          bodyArea.value = draft.body || "";
+          const actions = document.createElement("div");
+          actions.className = "duet-item-actions";
+          const saveBtn = document.createElement("button");
+          saveBtn.type = "button";
+          saveBtn.className = "btn secondary btn-xs";
+          saveBtn.textContent = "Save Edits";
+          saveBtn.addEventListener("click", () =>
+            window.myagent.duetUpdateDraft({
+              draft_id: draft.id,
+              recipient: toInput.value,
+              subject: subjInput.value,
+              body: bodyArea.value,
+            })
+          );
+          const approveBtn = document.createElement("button");
+          approveBtn.type = "button";
+          approveBtn.className = "btn primary btn-xs";
+          approveBtn.textContent = "Approve";
+          approveBtn.addEventListener("click", async () => {
+            await window.myagent.duetUpdateDraft({
+              draft_id: draft.id,
+              recipient: toInput.value,
+              subject: subjInput.value,
+              body: bodyArea.value,
+            });
+            window.myagent.duetResolveDraft({ draft_id: draft.id, decision: "approved" });
+          });
+          const discardBtn = document.createElement("button");
+          discardBtn.type = "button";
+          discardBtn.className = "btn ghost btn-xs";
+          discardBtn.textContent = "Discard";
+          discardBtn.addEventListener("click", () =>
+            window.myagent.duetResolveDraft({ draft_id: draft.id, decision: "discarded" })
+          );
+          actions.appendChild(saveBtn);
+          actions.appendChild(approveBtn);
+          actions.appendChild(discardBtn);
+          card.appendChild(grid);
+          card.appendChild(bodyArea);
+          card.appendChild(actions);
+        } else {
+          const body = document.createElement("div");
+          body.className = "duet-item-body";
+          body.textContent = draft.body || "";
+          card.appendChild(body);
+          if (draft.result_note) {
+            const note = document.createElement("div");
+            note.className = "duet-item-meta";
+            note.textContent = draft.result_note;
+            card.appendChild(note);
+          }
+        }
+        duetDraftsList.appendChild(card);
+      }
+    }
+  }
+
+  // Connectors (MCP)
+  if (duetConnectorsList) {
+    duetConnectorsList.innerHTML = "";
+    for (const conn of connectors) {
+      const card = document.createElement("div");
+      card.className = "duet-item-card";
+      const top = document.createElement("div");
+      top.className = "duet-item-top";
+      const t = document.createElement("span");
+      t.className = "duet-item-title";
+      t.textContent = conn.name || conn.id;
+      const chip = document.createElement("span");
+      chip.className = `status-chip ${conn.status || "disconnected"}`;
+      chip.textContent =
+        conn.status === "connected"
+          ? `Connected (${conn.tool_count || 0} tools)`
+          : conn.status === "error"
+            ? "Error"
+            : "Disconnected";
+      top.appendChild(t);
+      top.appendChild(chip);
+      const desc = document.createElement("div");
+      desc.className = "duet-item-meta";
+      desc.textContent = conn.description || (conn.command || []).join(" ");
+      card.appendChild(top);
+      card.appendChild(desc);
+      if (conn.error) {
+        const err = document.createElement("div");
+        err.className = "duet-item-meta";
+        err.style.color = "#fca5a5";
+        err.textContent = conn.error;
+        card.appendChild(err);
+      }
+      const actions = document.createElement("div");
+      actions.className = "duet-item-actions";
+      const toggleBtn = document.createElement("button");
+      toggleBtn.type = "button";
+      toggleBtn.className = conn.enabled ? "btn secondary btn-xs" : "btn primary btn-xs";
+      toggleBtn.textContent = conn.enabled ? "Disconnect" : "Enable & Connect";
+      toggleBtn.addEventListener("click", () => window.myagent.duetToggleConnector(conn.id, !conn.enabled));
+      actions.appendChild(toggleBtn);
+      if (conn.category === "custom") {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn ghost btn-xs";
+        delBtn.textContent = "Remove";
+        delBtn.addEventListener("click", () => window.myagent.duetDeleteConnector(conn.id));
+        actions.appendChild(delBtn);
+      }
+      card.appendChild(actions);
+      duetConnectorsList.appendChild(card);
+    }
+  }
+
+  // Trust Levels
+  if (duetTrustList) {
+    duetTrustList.innerHTML = "";
+    for (const meta of _TRUST_META) {
+      const row = document.createElement("div");
+      row.className = "duet-trust-row";
+      const info = document.createElement("div");
+      const title = document.createElement("div");
+      title.className = "duet-item-title";
+      title.textContent = meta.label;
+      const desc = document.createElement("div");
+      desc.className = "duet-item-meta";
+      desc.textContent = meta.desc;
+      info.appendChild(title);
+      info.appendChild(desc);
+      const select = document.createElement("select");
+      select.className = "select-input";
+      [
+        ["ask", "Always Ask"],
+        ["draft_first", "Draft First"],
+        ["trusted", "Trusted (Auto)"],
+      ].forEach(([val, label]) => {
+        const opt = document.createElement("option");
+        opt.value = val;
+        opt.textContent = label;
+        select.appendChild(opt);
+      });
+      select.value = trustLevels[meta.key] || "ask";
+      select.addEventListener("change", () => window.myagent.duetSetTrust(meta.key, select.value));
+      row.appendChild(info);
+      row.appendChild(select);
+      duetTrustList.appendChild(row);
+    }
+  }
+}
+
+if (duetHubBtn) duetHubBtn.addEventListener("click", () => openDuetHub(activeDuetTab));
+if (duetCloseBtn) duetCloseBtn.addEventListener("click", closeDuetHub);
+if (duetRefreshBtn) duetRefreshBtn.addEventListener("click", () => window.myagent.duetGetState());
+if (proactiveOpenBtn) {
+  proactiveOpenBtn.addEventListener("click", () => {
+    proactiveBanner.classList.add("hidden");
+    openDuetHub(proactiveBanner.dataset.tab || "briefing");
+  });
+}
+if (proactiveDismissBtn) proactiveDismissBtn.addEventListener("click", () => proactiveBanner.classList.add("hidden"));
+if (planDismissBtn) planDismissBtn.addEventListener("click", () => planChecklist.classList.add("hidden"));
+document.querySelectorAll(".duet-tab").forEach((btn) => {
+  btn.addEventListener("click", () => setActiveDuetTab(btn.dataset.tab || "briefing"));
+});
+if (duetJobForm) {
+  duetJobForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = duetJobName.value.trim();
+    const schedule = duetJobSchedule.value.trim();
+    const prompt = duetJobPrompt.value.trim();
+    if (!name || !schedule || !prompt) return;
+    window.myagent.duetCreateJob({ name, schedule, prompt, agent_id: agentSelect ? agentSelect.value : "default" });
+    duetJobName.value = "";
+    duetJobSchedule.value = "";
+    duetJobPrompt.value = "";
+  });
+}
+if (duetConnectorForm) {
+  duetConnectorForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = mcpNameInput.value.trim();
+    const command = mcpCmdInput.value.trim();
+    const envRaw = mcpEnvInput.value.trim();
+    if (!name || !command) return;
+    window.myagent.duetSaveConnector({ name, command, env: envRaw, enabled: true, category: "custom" });
+    mcpNameInput.value = "";
+    mcpCmdInput.value = "";
+    mcpEnvInput.value = "";
+  });
+}
+
+// Load specialist agents, uploaded files, last project state, and Duet Hub on startup
 window.myagent.reloadAgents();
 refreshUploadsList();
 if (window.myagent.getProjectState) {
   window.myagent.getProjectState();
+}
+if (window.myagent.duetGetState) {
+  window.myagent.duetGetState();
 }

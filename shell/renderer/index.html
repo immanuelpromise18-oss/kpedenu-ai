@@ -98,6 +98,10 @@
           <span id="specialistCountPill" class="topbar-pill">18 Specialists Ready</span>
         </div>
         <div class="topbar-actions">
+          <button type="button" id="duetHubBtn" class="btn secondary btn-icon" title="Briefings, Drafts Inbox, Connectors (MCP) &amp; Trust Levels">
+            <span>Duet Hub</span>
+            <span id="duetBadge" class="duet-badge hidden">0</span>
+          </button>
           <button type="button" id="connectDesktopBtn" class="btn secondary btn-icon" title="Connect real laptop screen & mouse control (GNOME Wayland)">
             <span id="connectDesktopLabel">Live Desktop</span>
           </button>
@@ -111,6 +115,17 @@
           <button id="stopBtn" class="btn danger btn-pill">Stop</button>
         </div>
       </header>
+
+      <div id="proactiveBanner" class="proactive-banner hidden" role="status">
+        <div class="proactive-banner-text">
+          <strong id="proactiveBannerTitle">Proactive Update</strong>
+          <span id="proactiveBannerMsg"></span>
+        </div>
+        <div class="proactive-banner-actions">
+          <button type="button" id="proactiveOpenBtn" class="btn primary btn-xs">Open Duet Hub</button>
+          <button type="button" id="proactiveDismissBtn" class="btn ghost btn-xs">&times;</button>
+        </div>
+      </div>
 
       <section id="messages" class="messages">
         <div class="messages-inner" id="messagesInner">
@@ -155,6 +170,13 @@
       </section>
 
       <div class="composer-wrap">
+        <div id="planChecklist" class="plan-checklist hidden">
+          <div class="plan-header">
+            <span class="plan-title" id="planTitle">Goal Progress</span>
+            <button type="button" id="planDismissBtn" class="btn ghost btn-xs" title="Hide checklist">&times;</button>
+          </div>
+          <ul id="planSteps" class="plan-steps"></ul>
+        </div>
         <div id="liveBar" class="live-bar hidden">
           <span class="pulse-dot"></span>
           <span id="liveText">Working...</span>
@@ -295,6 +317,94 @@
           <button type="submit" id="confirmNewProjectBtn" class="btn primary">Create &amp; Open</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Claude Duet Proactive Hub Modal -->
+  <div id="duetModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Duet Hub">
+    <div class="modal-card modal-card-accent duet-modal-card">
+      <div class="modal-header">
+        <div class="duet-header-title">
+          <span class="badge info">PROACTIVE PARTNER</span>
+          <h3>Duet Hub</h3>
+        </div>
+        <div class="duet-header-actions">
+          <button type="button" id="duetRefreshBtn" class="btn secondary btn-xs">Refresh</button>
+          <button type="button" id="duetCloseBtn" class="btn ghost btn-sm" title="Close Duet Hub">&times;</button>
+        </div>
+      </div>
+
+      <div class="duet-tabs" role="tablist">
+        <button type="button" class="duet-tab active" data-tab="briefing">Today's Briefing</button>
+        <button type="button" class="duet-tab" data-tab="drafts">Drafts Inbox <span id="duetDraftsTabCount" class="tab-pill hidden">0</span></button>
+        <button type="button" class="duet-tab" data-tab="connectors">Connectors (MCP)</button>
+        <button type="button" class="duet-tab" data-tab="trust">Trust Levels</button>
+      </div>
+
+      <div class="duet-body">
+        <!-- Tab 1: Briefing, Queue & Schedules -->
+        <div id="duetPanelBriefing" class="duet-panel">
+          <div id="duetUrgentSection" class="duet-section hidden">
+            <h4>Needs Your Decision</h4>
+            <div id="duetUrgentList" class="duet-list"></div>
+          </div>
+
+          <div class="duet-section">
+            <div class="duet-section-header">
+              <h4>Ready to Run Online (Offline Queue)</h4>
+            </div>
+            <div id="duetQueueList" class="duet-list"></div>
+          </div>
+
+          <div class="duet-section">
+            <div class="duet-section-header">
+              <h4>Scheduled Briefings &amp; Jobs</h4>
+            </div>
+            <form id="duetJobForm" class="duet-inline-form">
+              <input type="text" id="duetJobName" class="text-input" placeholder="Job name (e.g., Morning Plan)" required />
+              <input type="text" id="duetJobSchedule" class="text-input" placeholder="daily 07:30 or every 2h" required />
+              <input type="text" id="duetJobPrompt" class="text-input" placeholder="What should I prepare?" required />
+              <button type="submit" class="btn primary btn-sm-text">+ Schedule</button>
+            </form>
+            <div id="duetJobsList" class="duet-list"></div>
+          </div>
+
+          <div class="duet-section">
+            <h4>Completed in Background</h4>
+            <div id="duetRunsList" class="duet-list"></div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Draft-First Action Inbox -->
+        <div id="duetPanelDrafts" class="duet-panel hidden">
+          <div id="duetDraftsList" class="duet-list"></div>
+        </div>
+
+        <!-- Tab 3: Live MCP Connectors -->
+        <div id="duetPanelConnectors" class="duet-panel hidden">
+          <p class="duet-hint">Toggle connected tools (Gmail, Calendar, GitHub, or any stdio MCP server). Write/send actions stay protected by Sentinel approvals.</p>
+          <div id="duetConnectorsList" class="duet-list"></div>
+          <div class="duet-section">
+            <h4>Add Custom MCP Connector</h4>
+            <form id="duetConnectorForm" class="duet-connector-form">
+              <input type="text" id="mcpNameInput" class="text-input" placeholder="Name (e.g., Slack or Notion)" required />
+              <input type="text" id="mcpCmdInput" class="text-input" placeholder="Command (e.g., npx -y @modelcontextprotocol/server-slack)" required />
+              <input type="text" id="mcpEnvInput" class="text-input" placeholder='Optional env JSON (e.g., {"API_KEY": "..."})' />
+              <button type="submit" class="btn secondary btn-sm-text">Save Connector</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Tab 4: Progressive Trust Levels -->
+        <div id="duetPanelTrust" class="duet-panel hidden">
+          <p class="duet-hint">Treat Openskill Agent like a new hire — widen autonomy only where you're comfortable.</p>
+          <div id="duetTrustList" class="duet-trust-list"></div>
+          <div class="duet-safety-lock">
+            <strong>Permanent Safety Locks (cannot be disabled):</strong>
+            Automatic payments/checkouts are always blocked. Destructive shell commands (<code>sudo</code>, <code>rm</code>, <code>pkill</code>) and writes outside your workspace always require explicit click approval.
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 

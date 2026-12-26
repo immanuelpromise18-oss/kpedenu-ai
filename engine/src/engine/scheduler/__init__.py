@@ -1,5 +1,6 @@
-"""M7 Proactive Scheduler & Morning/Evening Briefing Generator."""
+"""M7 Proactive Scheduler, Background Heartbeat, Drafts Inbox & Briefing Generator."""
 
-from .jobs import JobScheduler
+from .heartbeat import ProactiveHeartbeat
+from .jobs import JobScheduler, is_schedule_due
 
-__all__ = ["JobScheduler"]
+__all__ = ["JobScheduler", "ProactiveHeartbeat", "is_schedule_due"]

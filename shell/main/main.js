@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, globalShortcut, ipcMain, screen, session } = require("electron");
+const { app, BrowserWindow, Notification, dialog, globalShortcut, ipcMain, screen, session } = require("electron");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -45,6 +45,27 @@ function startEngine() {
       }
       if ((event.type === "done" || event.type === "error") && overlayWindow && !overlayWindow.isDestroyed()) {
         overlayWindow.hide();
+      }
+      if (event.type === "duet.proactive" && event.payload && event.payload.notify && Notification.isSupported()) {
+        try {
+          const note = new Notification({
+            title: String(event.payload.title || "Openskill Agent"),
+            body: String(event.payload.message || "A new proactive update is ready."),
+          });
+          note.on("click", () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              if (mainWindow.isMinimized()) mainWindow.restore();
+              mainWindow.show();
+              mainWindow.focus();
+              mainWindow.webContents.send("engine:event", {
+                type: "duet.open_hub",
+                session_id: "",
+                payload: { tab: event.payload.kind === "online_reconnected" ? "briefing" : "briefing" },
+              });
+            }
+          });
+          note.show();
+        } catch {}
       }
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send("engine:event", event);
@@ -321,6 +342,74 @@ ipcMain.handle("voice:transcribe", (_ev, { audio_b64, mime_type }) => {
 
 ipcMain.handle("desktop:connect", () => {
   sendToEngine({ type: "desktop.connect", session_id: "", payload: {} });
+  return { ok: true };
+});
+
+ipcMain.handle("duet:getState", () => {
+  sendToEngine({ type: "duet.get_state", session_id: "", payload: {} });
+  return { ok: true };
+});
+
+ipcMain.handle("duet:updateDraft", (_ev, payload) => {
+  sendToEngine({ type: "duet.draft_update", session_id: "", payload: payload || {} });
+  return { ok: true };
+});
+
+ipcMain.handle("duet:resolveDraft", (_ev, payload) => {
+  sendToEngine({ type: "duet.draft_resolve", session_id: "", payload: payload || {} });
+  return { ok: true };
+});
+
+ipcMain.handle("duet:createJob", (_ev, payload) => {
+  sendToEngine({ type: "duet.job_create", session_id: "", payload: payload || {} });
+  return { ok: true };
+});
+
+ipcMain.handle("duet:cancelJob", (_ev, { job_id }) => {
+  sendToEngine({ type: "duet.job_cancel", session_id: "", payload: { job_id: String(job_id || "") } });
+  return { ok: true };
+});
+
+ipcMain.handle("duet:runJobNow", (_ev, { job_id }) => {
+  sendToEngine({ type: "duet.job_run_now", session_id: "", payload: { job_id: String(job_id || "") } });
+  return { ok: true };
+});
+
+ipcMain.handle("duet:runQueueTask", (_ev, { task_id }) => {
+  sendToEngine({ type: "duet.queue_run", session_id: "", payload: { task_id: String(task_id || "") } });
+  return { ok: true };
+});
+
+ipcMain.handle("duet:dismissQueueTask", (_ev, { task_id }) => {
+  sendToEngine({ type: "duet.queue_dismiss", session_id: "", payload: { task_id: String(task_id || "") } });
+  return { ok: true };
+});
+
+ipcMain.handle("duet:setTrust", (_ev, { category, level }) => {
+  sendToEngine({
+    type: "duet.trust_set",
+    session_id: "",
+    payload: { category: String(category || ""), level: String(level || "") },
+  });
+  return { ok: true };
+});
+
+ipcMain.handle("duet:toggleConnector", (_ev, { id, enabled }) => {
+  sendToEngine({
+    type: "duet.connector_toggle",
+    session_id: "",
+    payload: { id: String(id || ""), enabled: Boolean(enabled) },
+  });
+  return { ok: true };
+});
+
+ipcMain.handle("duet:saveConnector", (_ev, payload) => {
+  sendToEngine({ type: "duet.connector_save", session_id: "", payload: payload || {} });
+  return { ok: true };
+});
+
+ipcMain.handle("duet:deleteConnector", (_ev, { id }) => {
+  sendToEngine({ type: "duet.connector_delete", session_id: "", payload: { id: String(id || "") } });
   return { ok: true };
 });
 

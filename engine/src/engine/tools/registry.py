@@ -37,5 +37,14 @@ class ToolRegistry:
     def get(self, name: str) -> ToolSpec | None:
         return self._tools.get(name)
 
+    def list_names(self) -> list[str]:
+        return sorted(self._tools.keys())
+
+    def unregister_prefix(self, prefix: str) -> int:
+        to_remove = [name for name in self._tools if name.startswith(prefix)]
+        for name in to_remove:
+            self._tools.pop(name, None)
+        return len(to_remove)
+
     def openai_schemas(self) -> list[dict[str, Any]]:
         return [spec.to_openai_schema() for spec in self._tools.values()]
