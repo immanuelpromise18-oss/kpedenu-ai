@@ -44,6 +44,7 @@ def _format_attachments(attachments: list[dict[str, Any]], uploads_root: Path) -
             continue
     return "\n".join(lines)
 from engine.config import EngineConfig
+from engine.desktop.wayland import WaylandPortalClient
 from engine.factory import AgentFactory
 from engine.loop import AgentLoop
 from engine.memory import MemoryStore
@@ -74,6 +75,7 @@ async def serve_stdio() -> None:
         sys.stdout.flush()
 
     computer = AgentComputer(config.repo_root, emit=emit)
+    wayland_client = WaylandPortalClient(memory=memory)
 
     sentinel = SentinelPolicy(config.workspace_dir)
     router = ModelRouter(config.providers)
@@ -133,7 +135,14 @@ async def serve_stdio() -> None:
         )
 
     register_builtin_tools(tools, lambda: active_workspace, memory, skills)
-    register_hands_and_factory_tools(tools, factory, skills, emit_overlay=emit, delegate_fn=delegate_to_specialist)
+    register_hands_and_factory_tools(
+        tools,
+        factory,
+        skills,
+        emit_overlay=emit,
+        delegate_fn=delegate_to_specialist,
+        wayland_client=wayland_client,
+    )
     register_voice_and_scheduler_tools(tools, scheduler)
     register_video_learner_tools(tools, config.workspace_dir, memory)
     register_research_tools(tools)
@@ -165,6 +174,7 @@ async def serve_stdio() -> None:
                         fut.set_result(ApprovalDecision(decision_str))
                 elif ev.type == "session.cancel":
                     loop.cancel()
+                    await emit(Event("overlay.update", "", {"clear": True}))
                 elif ev.type == "agent.reload":
                     skills.reload()
                     await emit(Event("status", ev.session_id, {"reloaded": True, "agents": factory.list_agents()}))
@@ -332,6 +342,7 @@ async def serve_stdio() -> None:
             except Exception as exc:  # noqa: BLE001
                 await emit(Event("error", "", {"reason": f"Engine input error: {exc}"}))
     finally:
+        await wayland_client.close()
         await computer.close()
 
 

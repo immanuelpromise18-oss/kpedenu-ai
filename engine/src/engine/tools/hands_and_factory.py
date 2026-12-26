@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import subprocess
 from dataclasses import asdict
@@ -12,6 +13,7 @@ from typing import Any, Awaitable, Callable
 from engine.desktop import detect_capabilities
 from engine.desktop.apps import discover_installed_apps, resolve_app_command
 from engine.desktop.browser import BrowserHands
+from engine.desktop.wayland import WaylandPortalClient, analyze_screen_with_vision
 from engine.factory import AgentFactory, AgentSpec
 from engine.protocol import Event
 from engine.skills import SkillRegistry
@@ -36,6 +38,7 @@ def register_hands_and_factory_tools(
     skills: SkillRegistry,
     emit_overlay: Callable[[Event], Awaitable[None]] | None = None,
     delegate_fn: Callable[[str, str], Awaitable[str]] | None = None,
+    wayland_client: WaylandPortalClient | None = None,
 ) -> None:
     browser = BrowserHands()
 
@@ -43,6 +46,28 @@ def register_hands_and_factory_tools(
         if emit_overlay is not None:
             payload: dict[str, Any] = {"clear": True} if clear else {"x": x, "y": y, "caption": caption}
             await emit_overlay(Event("overlay.update", "", payload))
+
+    async def _stream_desktop_frame(
+        shot: dict[str, Any],
+        action: str,
+        cursor: tuple[int, int] | None = None,
+    ) -> None:
+        if emit_overlay is not None and shot.get("ok") and shot.get("data_url"):
+            await emit_overlay(
+                Event(
+                    "computer.frame",
+                    "",
+                    {
+                        "image": shot["data_url"],
+                        "url": "Live Laptop Desktop",
+                        "title": "Your Real Desktop",
+                        "action": action,
+                        "cursor": {"x": int(cursor[0]), "y": int(cursor[1])} if cursor else None,
+                        "width": int(shot.get("width") or 1280),
+                        "height": int(shot.get("height") or 720),
+                    },
+                )
+            )
 
     async def desktop_open_app(args: dict[str, Any]) -> str:
         raw_name = str(args["app_name"]).strip()
@@ -232,3 +257,153 @@ def register_hands_and_factory_tools(
                 agent_delegate,
             )
         )
+
+    if wayland_client is not None:
+        async def desktop_see_screen(args: dict[str, Any]) -> str:
+            question = str(args.get("question") or "").strip()
+            shot = await wayland_client.capture_screen()
+            if not shot.get("ok"):
+                return json.dumps(shot, indent=2)
+            await _stream_desktop_frame(shot, "Inspecting your live desktop")
+            api_key = os.environ.get("OMNIROUTE_API_KEY", "").strip()
+            ollama_url = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").strip()
+            vision = await asyncio.to_thread(
+                analyze_screen_with_vision,
+                shot["jpeg_bytes"],
+                int(shot["width"]),
+                int(shot["height"]),
+                question,
+                api_key,
+                ollama_url,
+            )
+            return json.dumps(
+                {
+                    "ok": bool(vision.get("ok")),
+                    "width": shot["width"],
+                    "height": shot["height"],
+                    "backend": vision.get("backend", ""),
+                    "analysis": vision.get("analysis", ""),
+                    "error": vision.get("error", ""),
+                },
+                indent=2,
+            )
+
+        async def desktop_click(args: dict[str, Any]) -> str:
+            x = int(args["x"])
+            y = int(args["y"])
+            button = str(args.get("button") or "left")
+            count = int(args.get("count") or 1)
+            caption = str(args.get("caption") or f"Clicking ({x}, {y})")
+            await _overlay(x, y, caption)
+            res = await wayland_client.click(x, y, button=button, count=count)
+            await asyncio.sleep(0.45)
+            await _overlay(None, None, "", clear=True)
+            if res.get("ok"):
+                shot = await wayland_client.capture_screen()
+                await _stream_desktop_frame(shot, caption, cursor=(x, y))
+            return json.dumps(res, indent=2)
+
+        async def desktop_type(args: dict[str, Any]) -> str:
+            text = str(args["text"])
+            submit = bool(args.get("submit", False))
+            caption = str(args.get("caption") or f"Typing: {text[:30]}")
+            await _overlay(640, 60, caption)
+            res = await wayland_client.type_text(text, submit=submit)
+            await asyncio.sleep(0.35)
+            await _overlay(None, None, "", clear=True)
+            if res.get("ok"):
+                shot = await wayland_client.capture_screen()
+                await _stream_desktop_frame(shot, caption)
+            return json.dumps(res, indent=2)
+
+        async def desktop_press_keys(args: dict[str, Any]) -> str:
+            keys = [str(k) for k in (args.get("keys") or [])]
+            caption = str(args.get("caption") or f"Pressing {'+'.join(keys)}")
+            await _overlay(640, 60, caption)
+            res = await wayland_client.press_keys(keys)
+            await asyncio.sleep(0.35)
+            await _overlay(None, None, "", clear=True)
+            if res.get("ok"):
+                shot = await wayland_client.capture_screen()
+                await _stream_desktop_frame(shot, caption)
+            return json.dumps(res, indent=2)
+
+        async def desktop_scroll(args: dict[str, Any]) -> str:
+            steps = int(args.get("steps") or 3)
+            caption = str(args.get("caption") or ("Scrolling down" if steps >= 0 else "Scrolling up"))
+            res = await wayland_client.scroll(steps)
+            await asyncio.sleep(0.35)
+            if res.get("ok"):
+                shot = await wayland_client.capture_screen()
+                await _stream_desktop_frame(shot, caption)
+            return json.dumps(res, indent=2)
+
+        for spec in (
+            ToolSpec(
+                "desktop.see_screen",
+                "Capture the user's real live laptop screen (via zero-root GNOME Wayland portal) and analyze it with vision to see open apps, buttons, and exact (x, y) coordinates. First call triggers GNOME's Share/Allow Remote Interaction consent dialog.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "question": {"type": "string", "description": "What to look for on screen (e.g., 'Where is the Play button in SoundCraft?')"},
+                    },
+                },
+                desktop_see_screen,
+            ),
+            ToolSpec(
+                "desktop.click",
+                "Move the real OS mouse and click coordinates (x, y) on the user's live laptop desktop (automatically shows a glowing cursor ring and pauses if the user touches the mouse/keyboard).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "x": {"type": "integer"},
+                        "y": {"type": "integer"},
+                        "button": {"type": "string", "description": "left, right, or middle"},
+                        "count": {"type": "integer", "description": "1 for single click, 2 for double click"},
+                        "caption": {"type": "string"},
+                    },
+                    "required": ["x", "y"],
+                },
+                desktop_click,
+            ),
+            ToolSpec(
+                "desktop.type",
+                "Type real text into the currently focused app on the user's laptop (optionally press Enter).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "text": {"type": "string"},
+                        "submit": {"type": "boolean"},
+                        "caption": {"type": "string"},
+                    },
+                    "required": ["text"],
+                },
+                desktop_type,
+            ),
+            ToolSpec(
+                "desktop.press_keys",
+                "Press a keyboard shortcut on the user's live laptop desktop (e.g., ['ctrl', 's'], ['space'], ['enter'], ['alt', 'tab']).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "keys": {"type": "array", "items": {"type": "string"}},
+                        "caption": {"type": "string"},
+                    },
+                    "required": ["keys"],
+                },
+                desktop_press_keys,
+            ),
+            ToolSpec(
+                "desktop.scroll",
+                "Scroll the mouse wheel on the user's live laptop desktop (positive = down, negative = up).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "steps": {"type": "integer"},
+                        "caption": {"type": "string"},
+                    },
+                },
+                desktop_scroll,
+            ),
+        ):
+            registry.register(spec)

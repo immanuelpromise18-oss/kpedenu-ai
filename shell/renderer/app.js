@@ -863,6 +863,11 @@ window.myagent.onEvent((ev) => {
         const targetName = (p.args && p.args.app_name) || "app";
         label = `Opening ${targetName} on your laptop...`;
       }
+      else if (p.tool === "desktop.see_screen") label = "Looking at your live screen...";
+      else if (p.tool === "desktop.click") label = (p.args && p.args.caption) || "Clicking on your desktop...";
+      else if (p.tool === "desktop.type") label = "Typing in your active app...";
+      else if (p.tool === "desktop.press_keys") label = "Pressing keyboard shortcut...";
+      else if (p.tool === "desktop.scroll") label = "Scrolling on your desktop...";
       else if (isTermTool) label = "Working on task...";
     }
     brainStatus.textContent = label;
