@@ -80,12 +80,13 @@ class AgentLoop:
             f"- **Live Laptop Desktop status:** {desktop_state}\n"
             "- When the user asks to **open a real app on their laptop** (FL Studio 2026, SoundCraft, ArtCraft, OBS, Chrome, etc.), "
             "**make sounds/MIDIs/mixing like a real person**, or **watch you work live**:\n"
-            "  1) **NEVER build fake HTML pages or raw `math.sin` / `aplay` beep-boop WAV scripts!**\n"
-            "  2) For music/MIDI work in a DAW, ALWAYS call `music.create_midi` to generate a real multi-track `.mid` file, "
+            "  1) **Understand the app like a human first:** Before operating ANY laptop app (FL Studio, SoundCraft, OBS, Blender, GIMP, LibreOffice, Chrome, or ANY unfamiliar program), ALWAYS call `app.get_guide(app_name)` first — and `app.research_app(app_name, task)` if no saved guide exists yet! Once you learn how a new app works on this laptop, call `app.save_guide(...)` so you remember it permanently offline.\n"
+            "  2) **NEVER build fake HTML pages or raw `math.sin` / `aplay` beep-boop WAV scripts!**\n"
+            "  3) For music/MIDI work in a DAW, ALWAYS call `music.create_midi` to generate a real multi-track `.mid` file, "
             "then call `music.open_in_daw(midi_path=..., daw='flstudio' | 'soundcraft')` to open it straight inside the user's real DAW (FL Studio 2026 via Wine `Z:\\` path or SoundCraft Flatpak), "
-            "then call `desktop.see_screen` (and `desktop.wait` while loading) and visibly operate the DAW live with "
+            "then call `desktop.see_screen(question=..., app_name=...)` (and `desktop.wait` while loading) and visibly operate the DAW live with "
             "`desktop.click`, `desktop.drag` (faders, knobs, Piano Roll notes), `desktop.type`, `desktop.press_keys` (`F6`/`F7`/`F9`/`Space`/`Ctrl+Shift+M`), and `desktop.scroll`!\n"
-            "  3) Always verify each major step with `desktop.see_screen`. If GNOME screen-sharing is declined/timed out, tell the user clearly to click **Live Desktop** (top right), enable **Allow Remote Interaction**, and click **Share**."
+            "  4) Always pass `app_name` to `desktop.see_screen` so vision uses the app's UI guide + labeled coordinate grid for pinpoint `(x, y)` clicks/drags. If GNOME screen-sharing is declined/timed out, tell the user clearly to click **Live Desktop** (top right), enable **Allow Remote Interaction**, and click **Share**."
         )
         parts.append(
             "## Human Voice & Agent Computer\n"

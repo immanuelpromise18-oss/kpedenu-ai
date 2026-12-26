@@ -17,6 +17,7 @@ from engine.safety import ApprovalDecision, PolicyVerdict, SentinelPolicy
 from engine.scheduler import JobScheduler
 from engine.skills import SkillRegistry
 from engine.tools import ToolRegistry, register_builtin_tools
+from engine.tools.app_knowledge import register_app_knowledge_tools
 from engine.tools.computer_tools import register_computer_tools
 from engine.tools.data_tools import register_data_tools
 from engine.tools.hands_and_factory import register_hands_and_factory_tools
@@ -42,6 +43,7 @@ async def run_cli(prefer_local: bool = False) -> None:
     register_computer_tools(tools, computer)
     register_data_tools(tools, computer=computer, workspace_getter=lambda: config.workspace_dir, repo_root=config.repo_root)
     register_music_tools(tools, workspace_getter=lambda: config.workspace_dir)
+    register_app_knowledge_tools(tools, memory_dir=config.memory_dir)
     sentinel = SentinelPolicy(config.workspace_dir)
     router = ModelRouter(config.providers)
     loop = AgentLoop(config, router, memory, skills, tools, sentinel)

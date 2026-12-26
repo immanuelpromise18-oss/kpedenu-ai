@@ -6,6 +6,9 @@ model:
   online_model: auto
   offline_model: qwen2.5-coder:7b
 tools:
+  - app.get_guide
+  - app.research_app
+  - app.save_guide
   - music.create_midi
   - music.open_in_daw
   - desktop.list_apps
@@ -25,6 +28,7 @@ tools:
   - skill.read
 skills:
   - daw-music-production
+  - app-mastery
 memory_scope: shared
 max_steps: 30
 system_prompt: system.md

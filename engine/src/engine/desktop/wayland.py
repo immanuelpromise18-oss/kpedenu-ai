@@ -137,6 +137,57 @@ def bgra_to_jpeg_data_url(
     return jpeg_bytes, f"data:image/jpeg;base64,{b64}", out_w, out_h
 
 
+def draw_coordinate_grid_overlay(
+    jpeg_bytes: bytes,
+    logical_w: int,
+    logical_h: int,
+    step: int = 200,
+) -> bytes:
+    """Draw a labeled logical coordinate grid onto a vision copy of the screenshot."""
+    from PIL import Image, ImageDraw
+
+    img = Image.open(io.BytesIO(jpeg_bytes)).convert("RGBA")
+    img_w, img_h = img.size
+    overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+
+    sx = img_w / float(max(1, logical_w))
+    sy = img_h / float(max(1, logical_h))
+    grid_color = (91, 140, 255, 95)
+    label_bg = (7, 11, 20, 195)
+    label_fg = (248, 250, 252, 255)
+
+    for lx in range(step, logical_w, step):
+        px = int(round(lx * sx))
+        draw.line([(px, 0), (px, img_h)], fill=grid_color, width=1)
+        txt = str(lx)
+        tw = max(24, len(txt) * 7 + 6)
+        draw.rectangle([(px - tw // 2, 2), (px + tw // 2, 17)], fill=label_bg)
+        draw.text((px - tw // 2 + 3, 3), txt, fill=label_fg)
+
+    for ly in range(step, logical_h, step):
+        py = int(round(ly * sy))
+        draw.line([(0, py), (img_w, py)], fill=grid_color, width=1)
+        txt = str(ly)
+        tw = max(24, len(txt) * 7 + 6)
+        draw.rectangle([(2, py - 8), (2 + tw, py + 7)], fill=label_bg)
+        draw.text((5, py - 7), txt, fill=label_fg)
+
+    for lx in range(step, logical_w, step * 2):
+        for ly in range(step, logical_h, step * 2):
+            px = int(round(lx * sx))
+            py = int(round(ly * sy))
+            tag = f"{lx},{ly}"
+            tw = len(tag) * 6 + 6
+            draw.rectangle([(px + 3, py + 3), (px + 3 + tw, py + 17)], fill=(7, 11, 20, 150))
+            draw.text((px + 6, py + 4), tag, fill=(147, 197, 253, 240))
+
+    merged = Image.alpha_composite(img, overlay).convert("RGB")
+    buf = io.BytesIO()
+    merged.save(buf, format="JPEG", quality=80)
+    return buf.getvalue()
+
+
 def analyze_screen_with_vision(
     jpeg_bytes: bytes,
     logical_w: int,
@@ -145,18 +196,29 @@ def analyze_screen_with_vision(
     api_key: str,
     ollama_url: str = "http://127.0.0.1:11434",
     timeout_s: float = 25.0,
+    app_guide: str = "",
 ) -> dict[str, Any]:
-    """Inspect a desktop screenshot via Gemini Vision (online) or local qwen3-vl:2b-instruct (offline)."""
-    b64 = base64.b64encode(jpeg_bytes).decode("ascii")
+    """Inspect a desktop screenshot (with labeled coordinate grid) via Gemini Vision or local Ollama."""
+    try:
+        annotated = draw_coordinate_grid_overlay(jpeg_bytes, logical_w, logical_h)
+    except Exception:  # noqa: BLE001
+        annotated = jpeg_bytes
+    b64 = base64.b64encode(annotated).decode("ascii")
     user_q = str(question or "Describe the active window, visible buttons, menus, and layout.").strip()
+    guide_section = ""
+    if str(app_guide or "").strip():
+        guide_section = f"\n\nKnown App Guide excerpt (use this to recognize panels & shortcuts):\n{app_guide.strip()[:1800]}\n"
     prompt = (
         f"You are controlling the user's live Linux desktop. "
         f"Logical screen resolution is {logical_w}x{logical_h} "
         f"(top-left is (0, 0), bottom-right is ({logical_w}, {logical_h})). "
+        f"A labeled blue coordinate grid is drawn onto this image every 200 logical pixels — "
+        f"read exact (x, y) center coordinates DIRECTLY from the grid labels for pinpoint clicks/drags."
+        f"{guide_section}\n"
         f"Respond concisely and specifically:\n"
         f"1. **Window State:** What app/window is open and focused right now? (loading/splash vs ready workspace, or any modal/dialog blocking it).\n"
-        f"2. **Clickable Controls:** List up to 12 visible buttons, tabs, menus, or text inputs with exact label and estimated logical (x, y) center coordinates inside {logical_w}x{logical_h}.\n"
-        f"3. **Next Best Action:** Recommend the single best concrete next tool call (`desktop.click(x, y)`, `desktop.type(...)`, `desktop.press_keys(...)`, or `desktop.wait(...)`) to progress toward: {user_q}"
+        f"2. **Clickable Controls:** List up to 12 visible buttons, tabs, menus, faders, or text inputs with exact label and logical (x, y) center coordinates read from the grid.\n"
+        f"3. **Next Best Action:** Recommend the single best concrete next tool call (`desktop.click(x, y)`, `desktop.drag(x1, y1, x2, y2)`, `desktop.type(...)`, `desktop.press_keys(...)`, or `desktop.wait(...)`) to progress toward: {user_q}"
     )
 
     key = str(api_key or "").strip()

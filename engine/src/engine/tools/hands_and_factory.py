@@ -17,6 +17,7 @@ from engine.desktop.wayland import WaylandPortalClient, analyze_screen_with_visi
 from engine.factory import AgentFactory, AgentSpec
 from engine.protocol import Event
 from engine.skills import SkillRegistry
+from engine.tools.app_knowledge import read_app_guide
 from engine.tools.registry import ToolRegistry, ToolSpec
 
 _APP_ALIASES: dict[str, list[str]] = {
@@ -282,6 +283,11 @@ def register_hands_and_factory_tools(
     if wayland_client is not None:
         async def desktop_see_screen(args: dict[str, Any]) -> str:
             question = str(args.get("question") or "").strip()
+            app_name = str(args.get("app_name") or "").strip()
+            guide_text = ""
+            if app_name:
+                mem_dir = skills.skills_dir.parent / "memory"
+                guide_text = read_app_guide(mem_dir, app_name)
             await _overlay(None, None, "", clear=True)
             await asyncio.sleep(0.12)
             shot = await wayland_client.capture_screen()
@@ -299,6 +305,8 @@ def register_hands_and_factory_tools(
                 question,
                 api_key,
                 ollama_url,
+                25.0,
+                guide_text,
             )
             return json.dumps(
                 {
@@ -306,6 +314,7 @@ def register_hands_and_factory_tools(
                     "width": shot["width"],
                     "height": shot["height"],
                     "backend": vision.get("backend", ""),
+                    "guide_used": bool(guide_text),
                     "analysis": vision.get("analysis", ""),
                     "error": vision.get("error", ""),
                 },
@@ -385,11 +394,12 @@ def register_hands_and_factory_tools(
         for spec in (
             ToolSpec(
                 "desktop.see_screen",
-                "Capture the user's real live laptop screen (via zero-root GNOME Wayland portal) and analyze it with vision to see open apps, buttons, and exact (x, y) coordinates. First call triggers GNOME's Share/Allow Remote Interaction consent dialog.",
+                "Capture the user's real live laptop screen (with a labeled coordinate grid sent to vision) to see open apps, panels, buttons, faders, and exact (x, y) coordinates. Pass app_name to inject its saved guide for smarter understanding.",
                 {
                     "type": "object",
                     "properties": {
                         "question": {"type": "string", "description": "What to look for on screen (e.g., 'Where is the Play button in SoundCraft?')"},
+                        "app_name": {"type": "string", "description": "Optional app name (e.g., 'fl studio', 'soundcraft', 'obs studio') to apply its UI guide"},
                     },
                 },
                 desktop_see_screen,
