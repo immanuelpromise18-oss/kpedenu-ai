@@ -8,6 +8,7 @@ const readline = require("node:readline");
 let mainWindow = null;
 let overlayWindow = null;
 let engineProc = null;
+let lastEngineStderr = "";
 
 function resolveRepoRoot() {
   return app.isPackaged ? process.resourcesPath : path.resolve(__dirname, "..", "..");
@@ -17,6 +18,7 @@ function startEngine() {
   const repoRoot = resolveRepoRoot();
   const pythonBin = process.platform === "win32" ? "python" : "python3";
   const engineSrc = path.join(repoRoot, "engine", "src");
+  lastEngineStderr = "";
 
   engineProc = spawn(pythonBin, ["-m", "engine.server"], {
     cwd: repoRoot,
@@ -51,21 +53,25 @@ function startEngine() {
 
   engineProc.stderr.on("data", (chunk) => {
     const text = chunk.toString("utf-8").trim();
-    if (text && mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send("engine:event", {
-        type: "status",
-        session_id: "",
-        payload: { stderr: text },
-      });
+    if (text) {
+      lastEngineStderr = (lastEngineStderr + "\n" + text).trim().slice(-400);
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send("engine:event", {
+          type: "status",
+          session_id: "",
+          payload: { stderr: text },
+        });
+      }
     }
   });
 
   engineProc.on("exit", (code) => {
+    const detail = lastEngineStderr ? `\n${lastEngineStderr}` : "";
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send("engine:event", {
         type: "error",
         session_id: "",
-        payload: { reason: `Engine exited with code ${code}` },
+        payload: { reason: `Engine exited with code ${code}${detail}` },
       });
     }
     engineProc = null;
