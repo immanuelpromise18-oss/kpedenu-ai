@@ -134,6 +134,46 @@ class TestAgentComputerAndVoice(unittest.TestCase):
             self.assertIn("deck.pdf", formatted)
             self.assertNotIn("TOP_SECRET_DO_NOT_INLINE", formatted)
 
+    def test_preview_csv_file_and_pkill_guard(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            csv_file = root / "accra_schools.csv"
+            csv_file.write_text(
+                "Name,Phone,City\nNova Hill School,+233 54 391 0329,Accra\nUniversal Preparatory,0242009999,Accra\n",
+                encoding="utf-8",
+            )
+
+            sentinel = SentinelPolicy(root)
+            pkill_v = sentinel.evaluate("computer.run_terminal", {"command": "pkill -f python3"})
+            self.assertEqual(pkill_v.risk, RiskLevel.HIGH)
+            self.assertTrue(pkill_v.requires_approval)
+            self.assertFalse(pkill_v.allow_voice_approval)
+
+            prev_v = sentinel.evaluate("computer.preview_file", {"path": "leads.csv"})
+            self.assertEqual(prev_v.risk, RiskLevel.LOW)
+            self.assertFalse(prev_v.requires_approval)
+
+            events: list[Event] = []
+
+            async def emit(ev: Event) -> None:
+                events.append(ev)
+
+            async def _run() -> dict:
+                comp = AgentComputer(root, emit=emit)
+                try:
+                    return await comp.preview_file(str(csv_file), title="Accra Schools")
+                finally:
+                    await comp.close()
+
+            res = asyncio.run(_run())
+            self.assertTrue(res["ok"])
+            self.assertTrue(res["url"].startswith("file://"))
+            self.assertIn("Nova Hill School", res["text_preview"])
+            self.assertIn("+233 54 391 0329", res["text_preview"])
+            frames = [e for e in events if e.type == "computer.frame"]
+            self.assertGreaterEqual(len(frames), 1)
+            self.assertFalse(str(frames[0].payload.get("url") or "").startswith("chrome-error://"))
+
 
 if __name__ == "__main__":
     unittest.main()

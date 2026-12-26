@@ -797,6 +797,7 @@ window.myagent.onEvent((ev) => {
       if (p.tool === "places.find_contacts") label = "Searching real public directory listings...";
       else if (p.tool === "web.fetch") label = "Reading web page...";
       else if (p.tool === "web.search_wiki") label = "Searching public knowledge base...";
+      else if (p.tool === "computer.preview_file") label = "Opening live file preview on Agent Computer...";
       else if (isTermTool) label = "Working on task...";
     }
     brainStatus.textContent = label;
@@ -824,7 +825,11 @@ window.myagent.onEvent((ev) => {
       computerImg.classList.remove("hidden");
       if (computerPlaceholder) computerPlaceholder.classList.add("hidden");
     }
-    if (computerUrl && p.url) computerUrl.textContent = p.url;
+    if (computerUrl && p.url) {
+      computerUrl.textContent = String(p.url).startsWith("chrome-error://")
+        ? "Page could not be loaded"
+        : p.url;
+    }
     if (computerAction && p.action) {
       computerAction.textContent = p.action;
       setLiveStatus(`Agent Computer: ${p.action}`);

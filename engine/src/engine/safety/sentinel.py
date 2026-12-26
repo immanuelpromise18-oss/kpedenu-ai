@@ -89,6 +89,7 @@ _DANGEROUS_SHELL_PATTERNS = [
     re.compile(r"\bchmod\s+777\b|\bchown\b", re.IGNORECASE),
     re.compile(r"\bcurl\b.*\|\s*(sh|bash)\b", re.IGNORECASE),
     re.compile(r"\bgit\s+push\b.*--force", re.IGNORECASE),
+    re.compile(r"\bpkill\b|\bkillall\b", re.IGNORECASE),
 ]
 
 _SAFE_READ_SHELL_PREFIXES = (
@@ -129,6 +130,7 @@ _SAFE_TOOLS = {
     "computer.type",
     "computer.scroll",
     "computer.screenshot",
+    "computer.preview_file",
     "computer.list_uploads",
     "places.find_contacts",
     "web.fetch",

@@ -77,6 +77,7 @@ class AgentLoop:
             "- **NEVER substitute outreach scripts, strategy playbooks, or templates** when the user asks for real contacts or real facts. Only write outreach scripts if explicitly asked.\n"
             "- **For real business/school/church/hospital/clinic/agency contact lookup:** ALWAYS call `places.find_contacts` first (pass `without_website=true` when the user wants organizations without a website, and `require_contact=true` so every result has a real phone or email). Return the real verified results directly in chat as a clean table with Name, Category, Phone, Email, Address/Location, and Source link.\n"
             "- **Do NOT open `google.com/search` in `computer.open_url`** (Google shows bot CAPTCHAs to headless browsers); use `places.find_contacts`, `web.fetch`, `web.search_wiki`, or direct official/directory URLs instead.\n"
+            "- **To show CSV/Excel tables, HTML files, or reports live on the Agent Computer:** ALWAYS call `computer.preview_file` (or `computer.open_url` with a `file://` URL). NEVER start a background `http.server` with `&` and NEVER run `pkill -f python3` (that kills your own engine).\n"
             "- **Only queue an offline task (`queue.add_online_task`) if a tool actually fails due to no internet connection** — never claim you are offline when online tools work."
         )
         md_mem = self.memory.load_markdown_context()

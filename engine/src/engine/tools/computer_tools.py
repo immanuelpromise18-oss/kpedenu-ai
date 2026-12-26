@@ -3,15 +3,29 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from pathlib import Path
+from typing import Any, Callable
 
 from engine.computer import AgentComputer
 from engine.tools.registry import ToolRegistry, ToolSpec
 
 
-def register_computer_tools(registry: ToolRegistry, computer: AgentComputer) -> None:
+def register_computer_tools(
+    registry: ToolRegistry,
+    computer: AgentComputer,
+    workspace_getter: Callable[[], Path] | None = None,
+) -> None:
     async def computer_open_url(args: dict[str, Any]) -> str:
         res = await computer.open_url(str(args["url"]))
+        return json.dumps(res, indent=2)
+
+    async def computer_preview_file(args: dict[str, Any]) -> str:
+        extra = [workspace_getter()] if workspace_getter else None
+        res = await computer.preview_file(
+            str(args["path"]),
+            title=str(args.get("title") or ""),
+            extra_roots=extra,
+        )
         return json.dumps(res, indent=2)
 
     async def computer_click(args: dict[str, Any]) -> str:
@@ -54,9 +68,22 @@ def register_computer_tools(registry: ToolRegistry, computer: AgentComputer) -> 
     specs = [
         ToolSpec(
             "computer.open_url",
-            "Open a URL on the isolated Agent Computer browser so the user can watch live without touching their own mouse.",
+            "Open a URL (or local file:// path) on the isolated Agent Computer browser so the user can watch live without touching their own mouse.",
             {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]},
             computer_open_url,
+        ),
+        ToolSpec(
+            "computer.preview_file",
+            "Render a local CSV, TSV, HTML, Markdown, or text file live on the Agent Computer screen (ideal for showing spreadsheets/tables without starting an HTTP server).",
+            {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "title": {"type": "string"},
+                },
+                "required": ["path"],
+            },
+            computer_preview_file,
         ),
         ToolSpec(
             "computer.click",

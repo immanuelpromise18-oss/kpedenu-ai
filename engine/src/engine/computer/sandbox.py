@@ -10,6 +10,8 @@ or stealing the user's personal mouse or keyboard.
 from __future__ import annotations
 
 import asyncio
+import csv
+import html
 import json
 import os
 import shutil
@@ -269,16 +271,26 @@ class AgentComputer:
                 pass
         return {"url": "", "title": "", "text_preview": ""}
 
-    async def _emit_frame(self, action: str, cursor: tuple[int, int] | None = None) -> str:
+    async def _emit_frame(
+        self,
+        action: str,
+        cursor: tuple[int, int] | None = None,
+        url_override: str | None = None,
+    ) -> str:
         cdp = await self.ensure_browser()
         res = await cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": 70})
         b64 = str(res.get("data") or "")
         data_url = f"data:image/jpeg;base64,{b64}" if b64 else ""
         if self._emit is not None and data_url:
             summary = await self._page_summary(limit=100)
+            shown_url = summary["url"]
+            if url_override is not None:
+                shown_url = url_override
+            elif shown_url.startswith("chrome-error://"):
+                shown_url = ""
             payload: dict[str, Any] = {
                 "image": data_url,
-                "url": summary["url"],
+                "url": shown_url,
                 "title": summary["title"],
                 "action": action,
                 "cursor": {"x": int(cursor[0]), "y": int(cursor[1])} if cursor else None,
@@ -290,14 +302,110 @@ class AgentComputer:
 
     async def open_url(self, url: str) -> dict[str, Any]:
         target = url.strip()
-        if not target.startswith(("http://", "https://", "data:", "about:")):
-            target = "https://" + target
+        if not target.startswith(("http://", "https://", "file://", "data:", "about:")):
+            local_path = Path(target).expanduser()
+            if local_path.is_file():
+                target = local_path.resolve().as_uri()
+            else:
+                target = "https://" + target
         cdp = await self.ensure_browser()
-        await cdp.send("Page.navigate", {"url": target}, timeout_s=25.0)
+        nav_res = await cdp.send("Page.navigate", {"url": target}, timeout_s=25.0)
         await asyncio.sleep(0.8)
-        await self._emit_frame(f"Opened {target[:80]}")
         summary = await self._page_summary(limit=4000)
+        err_text = str(nav_res.get("errorText") or "")
+        is_chrome_err = summary["url"].startswith("chrome-error://")
+        if err_text or is_chrome_err:
+            reason = err_text or "connection failed"
+            await self._emit_frame(f"Could not load page ({reason})", url_override=target)
+            return {
+                "ok": False,
+                "error": err_text or "Page failed to load",
+                "requested_url": target,
+                **summary,
+            }
+        await self._emit_frame(f"Opened {target[:80]}")
         return {"ok": True, **summary}
+
+    async def preview_file(
+        self,
+        file_path: str,
+        title: str = "",
+        extra_roots: list[Path] | None = None,
+    ) -> dict[str, Any]:
+        raw = str(file_path or "").strip()
+        if not raw:
+            return {"ok": False, "error": "File path is required."}
+        candidate = Path(raw).expanduser()
+        resolved: Path | None = None
+        if candidate.is_absolute():
+            if candidate.is_file():
+                resolved = candidate.resolve()
+        else:
+            roots: list[Path] = []
+            if extra_roots:
+                roots.extend(extra_roots)
+            roots.extend([self.workspace_dir, self.repo_root])
+            for root in roots:
+                p = (root / candidate).resolve()
+                if p.is_file():
+                    resolved = p
+                    break
+        if resolved is None:
+            return {"ok": False, "error": f"File not found: {raw}"}
+
+        suffix = resolved.suffix.lower()
+        if suffix in (".html", ".htm"):
+            return await self.open_url(resolved.as_uri())
+
+        heading = html.escape(title.strip() or resolved.name)
+        style = (
+            "body{margin:0;padding:20px;background:#070b14;color:#e2e8f0;"
+            "font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}"
+            "h1{margin:0 0 6px;font-size:18px;color:#f8fafc;}"
+            ".meta{font-size:12px;color:#94a3b8;margin-bottom:14px;}"
+            "table{width:100%;border-collapse:collapse;background:#0f1629;font-size:13px;}"
+            "th,td{border:1px solid #24304a;padding:8px 10px;text-align:left;vertical-align:top;}"
+            "th{background:#17213a;color:#93c5fd;font-weight:600;position:sticky;top:0;}"
+            "tr:nth-child(even) td{background:#0b1222;}"
+            "pre{background:#0f1629;border:1px solid #24304a;border-radius:8px;"
+            "padding:14px;white-space:pre-wrap;word-wrap:break-word;font-size:12.5px;line-height:1.5;}"
+        )
+
+        if suffix in (".csv", ".tsv"):
+            delim = "\t" if suffix == ".tsv" else ","
+            with resolved.open("r", encoding="utf-8", errors="replace", newline="") as fh:
+                rows = list(csv.reader(fh, delimiter=delim))
+            total_rows = max(0, len(rows) - 1) if rows else 0
+            shown_rows = rows[:201]
+            if shown_rows:
+                thead = "".join(f"<th>{html.escape(c)}</th>" for c in shown_rows[0])
+                tbody_parts = [
+                    "<tr>" + "".join(f"<td>{html.escape(c)}</td>" for c in r) + "</tr>"
+                    for r in shown_rows[1:]
+                ]
+                body_html = f"<table><thead><tr>{thead}</tr></thead><tbody>{''.join(tbody_parts)}</tbody></table>"
+            else:
+                body_html = "<pre>(empty spreadsheet)</pre>"
+            doc = (
+                f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>{heading}</title>"
+                f"<style>{style}</style></head><body>"
+                f"<h1>{heading}</h1>"
+                f"<div class='meta'>{html.escape(resolved.name)} &middot; {total_rows} row(s)</div>"
+                f"{body_html}</body></html>"
+            )
+        else:
+            text = resolved.read_text(encoding="utf-8", errors="replace")[:40000]
+            doc = (
+                f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>{heading}</title>"
+                f"<style>{style}</style></head><body>"
+                f"<h1>{heading}</h1>"
+                f"<div class='meta'>{html.escape(str(resolved))}</div>"
+                f"<pre>{html.escape(text)}</pre></body></html>"
+            )
+
+        preview_path = self.workspace_dir / ".preview_last.html"
+        preview_path.write_text(doc, encoding="utf-8")
+        return await self.open_url(preview_path.as_uri())
 
     async def click(self, x: int, y: int) -> dict[str, Any]:
         cdp = await self.ensure_browser()

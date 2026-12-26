@@ -137,7 +137,7 @@ async def serve_stdio() -> None:
     register_voice_and_scheduler_tools(tools, scheduler)
     register_video_learner_tools(tools, config.workspace_dir, memory)
     register_research_tools(tools)
-    register_computer_tools(tools, computer)
+    register_computer_tools(tools, computer, workspace_getter=lambda: active_workspace)
 
     reader = asyncio.StreamReader()
     protocol = asyncio.StreamReaderProtocol(reader)
