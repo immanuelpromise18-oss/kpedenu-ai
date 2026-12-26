@@ -31,3 +31,7 @@ shell/release/
 .DS_Store
 Thumbs.db
 *.log
+
+# Custom model training outputs & large weights
+training/data/
+*.gguf

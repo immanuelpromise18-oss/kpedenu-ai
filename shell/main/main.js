@@ -4,10 +4,13 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const readline = require("node:readline");
+const { AppUpdater } = require("./updater");
+const pkgInfo = require("../package.json");
 
 let mainWindow = null;
 let overlayWindow = null;
 let engineProc = null;
+let appUpdater = null;
 let lastEngineStderr = "";
 
 function resolveRepoRoot() {
@@ -45,6 +48,13 @@ function startEngine() {
       }
       if ((event.type === "done" || event.type === "error") && overlayWindow && !overlayWindow.isDestroyed()) {
         overlayWindow.hide();
+      }
+      if (appUpdater) {
+        if (event.type === "tool_call" || event.type === "thinking" || event.type === "step") {
+          appUpdater.setBusy(true);
+        } else if (event.type === "done" || event.type === "error") {
+          appUpdater.setBusy(false);
+        }
       }
       if (event.type === "duet.proactive" && event.payload && event.payload.notify && Notification.isSupported()) {
         try {
@@ -228,6 +238,7 @@ ipcMain.handle("files:deleteUpload", (_ev, { name }) => {
 });
 
 ipcMain.handle("engine:sendChat", (_ev, { session_id, text, prefer_local, agent_id, voice_mode, attachments }) => {
+  if (appUpdater) appUpdater.setBusy(true);
   sendToEngine({
     type: "chat.send",
     session_id: session_id || "",
@@ -252,6 +263,7 @@ ipcMain.handle("engine:resolveApproval", (_ev, { request_id, decision }) => {
 });
 
 ipcMain.handle("engine:cancel", (_ev, { session_id }) => {
+  if (appUpdater) appUpdater.setBusy(false);
   sendToEngine({ type: "session.cancel", session_id: session_id || "", payload: {} });
   return { ok: true };
 });
@@ -474,6 +486,45 @@ ipcMain.handle("shell:openExternal", (_ev, { url }) => {
   return { ok: false };
 });
 
+ipcMain.handle("updater:getState", () => {
+  return appUpdater ? appUpdater.getState() : { currentVersion: pkgInfo.version || "1.0.2", status: "idle" };
+});
+
+ipcMain.handle("updater:checkNow", async () => {
+  if (!appUpdater) return { currentVersion: pkgInfo.version || "1.0.2", status: "idle" };
+  return appUpdater.checkForUpdates();
+});
+
+ipcMain.handle("updater:applyNow", () => {
+  if (!appUpdater) return { ok: false, reason: "updater_unavailable" };
+  return appUpdater.requestApplyNow();
+});
+
+ipcMain.handle("updater:deferToQuit", () => {
+  if (!appUpdater) return { ok: false };
+  return { ok: true, state: appUpdater.deferToNextRestart() };
+});
+
+function launchStagedUpdate(state) {
+  if (state.stagedFile && fs.existsSync(state.stagedFile)) {
+    if (process.platform === "linux" && state.stagedFile.toLowerCase().endsWith(".appimage")) {
+      try {
+        fs.chmodSync(state.stagedFile, 0o755);
+        const child = spawn(state.stagedFile, [], { detached: true, stdio: "ignore" });
+        child.unref();
+        if (!state.onQuit) app.quit();
+        return;
+      } catch {}
+    }
+    shell.openPath(state.stagedFile);
+    if (!state.onQuit) app.quit();
+    return;
+  }
+  if (state.releaseUrl && state.releaseUrl.startsWith("https://")) {
+    shell.openExternal(state.releaseUrl);
+  }
+}
+
 app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
     callback(permission === "media" || permission === "audioCapture");
@@ -484,6 +535,17 @@ app.whenReady().then(() => {
   createMainWindow();
   createOverlayWindow();
   startEngine();
+
+  appUpdater = new AppUpdater({
+    currentVersion: pkgInfo.version || "1.0.2",
+    onApply: launchStagedUpdate,
+  });
+  appUpdater.on("state", (st) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("updater:state", st);
+    }
+  });
+  appUpdater.start();
 
   // Emergency Stop hotkey (always stops running agent immediately)
   globalShortcut.register("CommandOrControl+Shift+Escape", () => {
@@ -500,6 +562,10 @@ app.whenReady().then(() => {
 
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
+  if (appUpdater) {
+    appUpdater.stop();
+    appUpdater.handleAppWillQuit();
+  }
   if (engineProc) {
     engineProc.kill();
     engineProc = null;

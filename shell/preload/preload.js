@@ -48,4 +48,13 @@ contextBridge.exposeInMainWorld("myagent", {
     ipcRenderer.on("overlay:update", listener);
     return () => ipcRenderer.removeListener("overlay:update", listener);
   },
+  updaterGetState: () => ipcRenderer.invoke("updater:getState"),
+  updaterCheckNow: () => ipcRenderer.invoke("updater:checkNow"),
+  updaterApplyNow: () => ipcRenderer.invoke("updater:applyNow"),
+  updaterDeferToQuit: () => ipcRenderer.invoke("updater:deferToQuit"),
+  onUpdaterState: (callback) => {
+    const listener = (_ev, data) => callback(data);
+    ipcRenderer.on("updater:state", listener);
+    return () => ipcRenderer.removeListener("updater:state", listener);
+  },
 });

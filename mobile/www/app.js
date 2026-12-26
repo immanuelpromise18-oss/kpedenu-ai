@@ -312,3 +312,26 @@ micBtn.addEventListener("click", () => {
 populateAgents();
 refreshHeader();
 renderInitial();
+
+// Non-interrupting Service Worker update notification (never force-reloads mid-chat)
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.getRegistration().then((reg) => {
+    if (!reg) return;
+    reg.addEventListener("updatefound", () => {
+      const worker = reg.installing;
+      if (!worker) return;
+      worker.addEventListener("statechange", () => {
+        if (worker.state === "installed" && navigator.serviceWorker.controller) {
+          const toast = document.createElement("button");
+          toast.type = "button";
+          toast.className = "update-toast";
+          toast.textContent = "New version ready — tap to refresh when free";
+          toast.style.cssText =
+            "position:fixed;bottom:76px;left:50%;transform:translateX(-50%);z-index:99;padding:8px 14px;border-radius:999px;border:1px solid rgba(99,102,241,.45);background:#0f172a;color:#e2e8f0;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.45);cursor:pointer;";
+          toast.addEventListener("click", () => window.location.reload());
+          document.body.appendChild(toast);
+        }
+      });
+    });
+  }).catch(() => {});
+}

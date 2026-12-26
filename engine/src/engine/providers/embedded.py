@@ -58,7 +58,8 @@ class EmbeddedBrainManager:
             if directory.is_dir():
                 ggufs = sorted(directory.glob("*.gguf"))
                 if ggufs:
-                    return ggufs[0]
+                    custom = [p for p in ggufs if p.name.lower().startswith("openskill")]
+                    return custom[0] if custom else ggufs[0]
         return None
 
     def status(self) -> EmbeddedBrainStatus:

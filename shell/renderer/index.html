@@ -86,6 +86,17 @@
       <div class="panel sidebar-footer">
         <div class="hint">Emergency Stop <kbd>Ctrl+Shift+Esc</kbd></div>
         <button id="reloadBtn" class="btn secondary btn-block">Reload Skills &amp; Agents</button>
+        <div class="update-row">
+          <span id="updateStatusText" class="hint update-status-text">v1.0.2 · Up to date</span>
+          <button type="button" id="checkUpdateBtn" class="btn ghost btn-xs" title="Check silently for updates">Check</button>
+        </div>
+        <div id="updateReadyCard" class="update-ready-card hidden" role="status" aria-live="polite">
+          <div id="updateReadyTitle" class="update-ready-title">Update ready</div>
+          <div class="update-ready-actions">
+            <button type="button" id="updateApplyBtn" class="btn primary btn-xs">Update when idle</button>
+            <button type="button" id="updateLaterBtn" class="btn secondary btn-xs">On restart</button>
+          </div>
+        </div>
       </div>
     </aside>
 

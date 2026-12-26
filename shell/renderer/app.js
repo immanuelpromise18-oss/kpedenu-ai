@@ -1791,3 +1791,70 @@ if (window.myagent.getProjectState) {
 if (window.myagent.duetGetState) {
   window.myagent.duetGetState();
 }
+
+// Non-interrupting background auto-updater UI
+const updateStatusText = document.getElementById("updateStatusText");
+const checkUpdateBtn = document.getElementById("checkUpdateBtn");
+const updateReadyCard = document.getElementById("updateReadyCard");
+const updateReadyTitle = document.getElementById("updateReadyTitle");
+const updateApplyBtn = document.getElementById("updateApplyBtn");
+const updateLaterBtn = document.getElementById("updateLaterBtn");
+
+function renderUpdaterState(st) {
+  if (!st || !updateStatusText) return;
+  const ver = st.currentVersion || "1.0.2";
+  if (st.status === "checking") {
+    updateStatusText.textContent = `v${ver} · Checking silently...`;
+  } else if (st.status === "downloading") {
+    const pct = Number.isFinite(st.downloadProgress) ? st.downloadProgress : 0;
+    updateStatusText.textContent = `Downloading v${st.availableVersion} (${pct}%)`;
+  } else if (st.status === "deferred_until_idle") {
+    updateStatusText.textContent = `v${st.availableVersion} queued until idle`;
+  } else if (st.status === "applying") {
+    updateStatusText.textContent = `Applying v${st.availableVersion}...`;
+  } else if (st.status === "ready" && st.availableVersion) {
+    updateStatusText.textContent = `v${st.availableVersion} staged for restart`;
+  } else {
+    updateStatusText.textContent = `v${ver} · Up to date`;
+  }
+
+  if (updateReadyCard && updateReadyTitle) {
+    const showCard =
+      (st.status === "ready" || st.status === "deferred_until_idle") &&
+      Boolean(st.availableVersion) &&
+      !st.dismissed;
+    updateReadyCard.classList.toggle("hidden", !showCard);
+    if (showCard) {
+      updateReadyTitle.textContent =
+        st.status === "deferred_until_idle"
+          ? `v${st.availableVersion} queued — applies right after this task`
+          : `v${st.availableVersion} ready in background`;
+    }
+  }
+}
+
+if (checkUpdateBtn && window.myagent.updaterCheckNow) {
+  checkUpdateBtn.addEventListener("click", () => {
+    window.myagent.updaterCheckNow().then(renderUpdaterState).catch(() => {});
+  });
+}
+if (updateApplyBtn && window.myagent.updaterApplyNow) {
+  updateApplyBtn.addEventListener("click", () => {
+    window.myagent.updaterApplyNow().then((res) => {
+      if (res && res.state) renderUpdaterState(res.state);
+    }).catch(() => {});
+  });
+}
+if (updateLaterBtn && window.myagent.updaterDeferToQuit) {
+  updateLaterBtn.addEventListener("click", () => {
+    window.myagent.updaterDeferToQuit().then((res) => {
+      if (res && res.state) renderUpdaterState(res.state);
+    }).catch(() => {});
+  });
+}
+if (window.myagent.onUpdaterState) {
+  window.myagent.onUpdaterState(renderUpdaterState);
+}
+if (window.myagent.updaterGetState) {
+  window.myagent.updaterGetState().then(renderUpdaterState).catch(() => {});
+}
