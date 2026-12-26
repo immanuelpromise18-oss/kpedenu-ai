@@ -79,6 +79,17 @@ async def serve_stdio() -> None:
     router = ModelRouter(config.providers)
     loop = AgentLoop(config, router, memory, skills, tools, sentinel)
 
+    active_project: dict[str, Any] | None = None
+    active_workspace = config.workspace_dir
+
+    def apply_workspace(folder_path: str) -> None:
+        nonlocal active_workspace
+        resolved = Path(folder_path).expanduser().resolve()
+        resolved.mkdir(parents=True, exist_ok=True)
+        active_workspace = resolved
+        config.workspace_dir = resolved
+        sentinel.set_allowed_root(resolved)
+
     pending_approvals: dict[str, asyncio.Future[ApprovalDecision]] = {}
 
     async def request_approval(tool: str, args: dict[str, Any], verdict: PolicyVerdict) -> ApprovalDecision:
@@ -121,7 +132,7 @@ async def serve_stdio() -> None:
             agent_id=target_agent_id,
         )
 
-    register_builtin_tools(tools, config.workspace_dir, memory, skills)
+    register_builtin_tools(tools, lambda: active_workspace, memory, skills)
     register_hands_and_factory_tools(tools, factory, skills, emit_overlay=emit, delegate_fn=delegate_to_specialist)
     register_voice_and_scheduler_tools(tools, scheduler)
     register_video_learner_tools(tools, config.workspace_dir, memory)
@@ -154,10 +165,90 @@ async def serve_stdio() -> None:
                 await emit(Event("status", ev.session_id, {"reloaded": True, "agents": factory.list_agents()}))
             elif ev.type == "computer.user_command":
                 asyncio.create_task(computer.run_terminal(str(ev.payload.get("command", ""))))
+            elif ev.type == "project.get_state":
+                state = memory.get_last_state()
+                if state["active_project"]:
+                    active_project = state["active_project"]
+                    apply_workspace(str(active_project["folder_path"]))
+                await emit(Event("project.state", "", {**state, "mode": "startup"}))
+            elif ev.type == "project.create":
+                name = str(ev.payload.get("name") or "").strip()
+                folder_path = str(ev.payload.get("folder_path") or "").strip()
+                if folder_path:
+                    proj = memory.create_or_open_project(name, folder_path)
+                    active_project = proj
+                    apply_workspace(str(proj["folder_path"]))
+                    sid = memory.create_session(agent_id="default", title=proj["name"], project_id=proj["id"])
+                    memory.touch_project_session(proj["id"], sid, "default")
+                    await emit(
+                        Event(
+                            "project.state",
+                            sid,
+                            {
+                                "active_project": proj,
+                                "projects": memory.list_projects(),
+                                "last_session": memory.get_session_info(sid),
+                                "messages": [],
+                                "prompt_resume": False,
+                                "mode": "switched",
+                            },
+                        )
+                    )
+            elif ev.type == "project.open":
+                project_id = str(ev.payload.get("project_id") or "").strip()
+                folder_path = str(ev.payload.get("folder_path") or "").strip()
+                name = str(ev.payload.get("name") or "").strip()
+                resume_session = bool(ev.payload.get("resume_session", True))
+                proj = memory.get_project(project_id) if project_id else None
+                if proj is None and folder_path:
+                    proj = memory.create_or_open_project(name or Path(folder_path).name, folder_path)
+                if proj is not None:
+                    active_project = proj
+                    apply_workspace(str(proj["folder_path"]))
+                    msgs: list[dict[str, Any]] = []
+                    sid = ""
+                    agent_to_keep = str(proj.get("last_agent_id") or "default")
+                    if resume_session and proj.get("last_session_id"):
+                        candidate_sid = str(proj["last_session_id"])
+                        info = memory.get_session_info(candidate_sid)
+                        if info is not None:
+                            sid = candidate_sid
+                            msgs = memory.get_display_messages(sid)
+                            agent_to_keep = str(info.get("agent_id") or agent_to_keep)
+                    if not sid:
+                        sid = memory.create_session(agent_id="default", title=proj["name"], project_id=proj["id"])
+                        agent_to_keep = "default"
+                    memory.touch_project_session(proj["id"], sid, agent_to_keep)
+                    await emit(
+                        Event(
+                            "project.state",
+                            sid,
+                            {
+                                "active_project": memory.get_project(proj["id"]),
+                                "projects": memory.list_projects(),
+                                "last_session": memory.get_session_info(sid),
+                                "messages": msgs,
+                                "prompt_resume": False,
+                                "mode": "resumed" if (resume_session and msgs) else "switched",
+                            },
+                        )
+                    )
             elif ev.type == "chat.send":
                 agent_id = str(ev.payload.get("agent_id") or "default")
-                sid = ev.session_id or memory.create_session(agent_id=agent_id)
                 text = str(ev.payload.get("text", ""))
+                active_proj_id = str(active_project["id"]) if active_project else ""
+                if ev.session_id:
+                    sid = ev.session_id
+                    existing_info = memory.get_session_info(sid)
+                    if existing_info and existing_info.get("title") in ("New Session", "") and text.strip():
+                        memory.update_session_title(sid, text.strip()[:60])
+                else:
+                    sid = memory.create_session(
+                        agent_id=agent_id,
+                        title=text.strip()[:60] or "New Session",
+                        project_id=active_proj_id,
+                    )
+                memory.touch_project_session(active_proj_id, sid, agent_id)
                 attachments = ev.payload.get("attachments") or []
                 if isinstance(attachments, list) and attachments:
                     uploads_root = config.repo_root / ".agent_computer" / "uploads"

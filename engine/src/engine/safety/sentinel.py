@@ -141,6 +141,9 @@ class SentinelPolicy:
         self.allowed_root = allowed_root.resolve()
         self._session_allowlist: set[tuple[str, str]] = set()
 
+    def set_allowed_root(self, new_root: Path) -> None:
+        self.allowed_root = new_root.resolve()
+
     def remember_always(self, tool_name: str, scope: str) -> None:
         self._session_allowlist.add((tool_name, scope))
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from engine.memory import MemoryStore
 from engine.skills import SkillRegistry
@@ -14,15 +14,16 @@ from engine.tools.registry import ToolRegistry, ToolSpec
 
 def register_builtin_tools(
     registry: ToolRegistry,
-    workspace: Path,
+    workspace: Path | Callable[[], Path],
     memory: MemoryStore,
     skills: SkillRegistry,
 ) -> None:
-    ws = workspace.resolve()
+    def _ws() -> Path:
+        return (workspace() if callable(workspace) else workspace).resolve()
 
     def _resolve_path(raw: str) -> Path:
         p = Path(raw)
-        return p.resolve() if p.is_absolute() else (ws / p).resolve()
+        return p.resolve() if p.is_absolute() else (_ws() / p).resolve()
 
     async def fs_read(args: dict[str, Any]) -> str:
         target = _resolve_path(str(args["path"]))
@@ -45,6 +46,7 @@ def register_builtin_tools(
         return "\n".join(entries[:200]) or "(empty)"
 
     async def fs_search(args: dict[str, Any]) -> str:
+        ws = _ws()
         query = str(args["query"]).lower()
         root = _resolve_path(str(args.get("path") or "."))
         hits: list[str] = []
@@ -65,7 +67,7 @@ def register_builtin_tools(
         timeout = float(args.get("timeout_s") or 30.0)
         proc = await asyncio.create_subprocess_shell(
             cmd,
-            cwd=str(ws),
+            cwd=str(_ws()),
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )

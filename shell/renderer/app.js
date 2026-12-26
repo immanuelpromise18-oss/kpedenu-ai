@@ -11,6 +11,21 @@ const liveBar = document.getElementById("liveBar");
 const liveText = document.getElementById("liveText");
 const agentSelect = document.getElementById("agentSelect");
 const agentDesc = document.getElementById("agentDesc");
+const projectSelect = document.getElementById("projectSelect");
+const projectPathHint = document.getElementById("projectPathHint");
+const newProjectBtn = document.getElementById("newProjectBtn");
+const resumeModal = document.getElementById("resumeModal");
+const resumeSummary = document.getElementById("resumeSummary");
+const resumeContinueBtn = document.getElementById("resumeContinueBtn");
+const resumeNewProjectBtn = document.getElementById("resumeNewProjectBtn");
+const resumeFreshBtn = document.getElementById("resumeFreshBtn");
+const newProjectModal = document.getElementById("newProjectModal");
+const newProjectForm = document.getElementById("newProjectForm");
+const newProjectNameInput = document.getElementById("newProjectNameInput");
+const newProjectParentInput = document.getElementById("newProjectParentInput");
+const browseProjectParentBtn = document.getElementById("browseProjectParentBtn");
+const openExistingFolderBtn = document.getElementById("openExistingFolderBtn");
+const cancelNewProjectBtn = document.getElementById("cancelNewProjectBtn");
 const topbarTitle = document.querySelector(".topbar-title");
 const micBtn = document.getElementById("micBtn");
 const computerToggleBtn = document.getElementById("computerToggleBtn");
@@ -34,6 +49,213 @@ const attachmentBar = document.getElementById("attachmentBar");
 let activeAudio = null;
 let termStarted = false;
 let pendingAttachments = [];
+let currentProject = null;
+let startupResumeData = null;
+let hasPromptedResume = false;
+
+function clearChatMessages() {
+  if (!messagesInner) return;
+  messagesInner.querySelectorAll(".msg-row").forEach((el) => el.remove());
+}
+
+function updateProjectUI(state) {
+  if (!state) return;
+  const active = state.active_project || null;
+  currentProject = active;
+  const list = Array.isArray(state.projects) ? state.projects : [];
+
+  if (projectSelect) {
+    projectSelect.innerHTML = "";
+    const defaultOpt = document.createElement("option");
+    defaultOpt.value = "";
+    defaultOpt.textContent = "Default Workspace";
+    projectSelect.appendChild(defaultOpt);
+
+    for (const proj of list) {
+      const opt = document.createElement("option");
+      opt.value = proj.id;
+      opt.textContent = proj.name || proj.folder_path;
+      projectSelect.appendChild(opt);
+    }
+    projectSelect.value = active && active.id ? active.id : "";
+  }
+
+  if (projectPathHint) {
+    if (active && active.folder_path) {
+      projectPathHint.textContent = active.folder_path;
+      projectPathHint.title = active.folder_path;
+    } else {
+      projectPathHint.textContent = "No project folder selected";
+      projectPathHint.title = "";
+    }
+  }
+}
+
+function renderRestoredSession(state) {
+  if (welcomeCard) welcomeCard.classList.add("hidden");
+  if (quickGrid) quickGrid.classList.add("hidden");
+  clearChatMessages();
+
+  const lastSess = state.last_session || null;
+  if (lastSess && lastSess.agent_id && agentSelect && agentMetaMap.has(lastSess.agent_id)) {
+    agentSelect.value = lastSess.agent_id;
+    updateAgentDisplay();
+  }
+
+  const msgs = Array.isArray(state.messages) ? state.messages : [];
+  for (const m of msgs) {
+    if (m && (m.role === "user" || m.role === "assistant") && m.content) {
+      addBubble(m.role, m.content);
+    }
+  }
+
+  if (lastSess && lastSess.id) {
+    sessionId = lastSess.id;
+  }
+}
+
+function openResumePrompt(state) {
+  if (!resumeModal || !resumeSummary) return;
+  startupResumeData = state;
+  resumeSummary.innerHTML = "";
+
+  const active = state.active_project;
+  const lastSess = state.last_session;
+
+  const titleEl = document.createElement("div");
+  titleEl.className = "resume-summary-title";
+  titleEl.textContent = active ? `Project: ${active.name}` : `Last Session: ${(lastSess && lastSess.title) || "Previous Chat"}`;
+  resumeSummary.appendChild(titleEl);
+
+  if (active && active.folder_path) {
+    const pathEl = document.createElement("div");
+    pathEl.className = "resume-summary-path";
+    pathEl.textContent = active.folder_path;
+    resumeSummary.appendChild(pathEl);
+  }
+
+  if (lastSess && lastSess.title && active) {
+    const sessEl = document.createElement("div");
+    sessEl.textContent = `Session: ${lastSess.title}`;
+    resumeSummary.appendChild(sessEl);
+  }
+
+  if (lastSess && lastSess.last_message_preview) {
+    const prevEl = document.createElement("div");
+    prevEl.textContent = `Last message: "${lastSess.last_message_preview}"`;
+    resumeSummary.appendChild(prevEl);
+  }
+
+  resumeModal.classList.remove("hidden");
+  if (resumeContinueBtn) resumeContinueBtn.focus();
+}
+
+async function openNewProjectModal() {
+  if (resumeModal) resumeModal.classList.add("hidden");
+  if (!newProjectModal) return;
+  if (newProjectParentInput && !newProjectParentInput.value && window.myagent.getDefaultProjectsRoot) {
+    const rootRes = await window.myagent.getDefaultProjectsRoot();
+    if (rootRes && rootRes.path) newProjectParentInput.value = rootRes.path;
+  }
+  newProjectModal.classList.remove("hidden");
+  if (newProjectNameInput) newProjectNameInput.focus();
+}
+
+if (newProjectBtn) {
+  newProjectBtn.addEventListener("click", () => {
+    openNewProjectModal();
+  });
+}
+if (resumeNewProjectBtn) {
+  resumeNewProjectBtn.addEventListener("click", () => {
+    openNewProjectModal();
+  });
+}
+if (cancelNewProjectBtn && newProjectModal) {
+  cancelNewProjectBtn.addEventListener("click", () => {
+    newProjectModal.classList.add("hidden");
+  });
+}
+if (browseProjectParentBtn && newProjectParentInput) {
+  browseProjectParentBtn.addEventListener("click", async () => {
+    if (!window.myagent.pickFolder) return;
+    const res = await window.myagent.pickFolder();
+    if (res && !res.canceled && res.folder_path) {
+      newProjectParentInput.value = res.folder_path;
+    }
+  });
+}
+if (openExistingFolderBtn && newProjectModal) {
+  openExistingFolderBtn.addEventListener("click", async () => {
+    if (!window.myagent.pickFolder || !window.myagent.openProject) return;
+    const res = await window.myagent.pickFolder();
+    if (res && !res.canceled && res.folder_path) {
+      await window.myagent.openProject({ folder_path: res.folder_path, resume_session: true });
+      newProjectModal.classList.add("hidden");
+    }
+  });
+}
+if (newProjectForm && newProjectNameInput) {
+  newProjectForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const folderName = newProjectNameInput.value.trim();
+    const parentDir = newProjectParentInput ? newProjectParentInput.value.trim() : "";
+    if (!folderName || !window.myagent.createProjectFolder || !window.myagent.createProject) return;
+    const created = await window.myagent.createProjectFolder({ parent_dir: parentDir, folder_name: folderName });
+    if (!created || !created.ok) {
+      addBubble("tool", `[error] ${(created && created.error) || "Could not create folder"}`);
+      return;
+    }
+    await window.myagent.createProject({ name: created.name, folder_path: created.folder_path });
+    newProjectNameInput.value = "";
+    if (newProjectModal) newProjectModal.classList.add("hidden");
+  });
+}
+if (resumeContinueBtn) {
+  resumeContinueBtn.addEventListener("click", async () => {
+    if (resumeModal) resumeModal.classList.add("hidden");
+    if (!startupResumeData) return;
+    if (startupResumeData.active_project && startupResumeData.active_project.id && window.myagent.openProject) {
+      await window.myagent.openProject({
+        project_id: startupResumeData.active_project.id,
+        resume_session: true,
+      });
+    } else {
+      renderRestoredSession(startupResumeData);
+    }
+  });
+}
+if (resumeFreshBtn) {
+  resumeFreshBtn.addEventListener("click", async () => {
+    if (resumeModal) resumeModal.classList.add("hidden");
+    if (startupResumeData && startupResumeData.active_project && startupResumeData.active_project.id && window.myagent.openProject) {
+      await window.myagent.openProject({
+        project_id: startupResumeData.active_project.id,
+        resume_session: false,
+      });
+    } else {
+      sessionId = "";
+      clearChatMessages();
+    }
+  });
+}
+if (projectSelect) {
+  projectSelect.addEventListener("change", async () => {
+    const selectedId = projectSelect.value;
+    if (!selectedId) {
+      sessionId = "";
+      currentProject = null;
+      if (projectPathHint) {
+        projectPathHint.textContent = "Default Workspace";
+        projectPathHint.title = "";
+      }
+      return;
+    }
+    if (window.myagent.openProject) {
+      await window.myagent.openProject({ project_id: selectedId, resume_session: true });
+    }
+  });
+}
 
 function formatBytes(bytes) {
   const n = Number(bytes) || 0;
@@ -584,6 +806,25 @@ window.myagent.onEvent((ev) => {
       computerTerminal.textContent += line;
       computerTerminal.scrollTop = computerTerminal.scrollHeight;
     }
+  } else if (ev.type === "project.state") {
+    updateProjectUI(p);
+    if (p.mode === "startup" && p.prompt_resume && !hasPromptedResume) {
+      hasPromptedResume = true;
+      openResumePrompt(p);
+    } else if (p.mode === "resumed") {
+      renderRestoredSession(p);
+      if (p.active_project && p.active_project.name) {
+        addBubble("tool", `Resumed project: ${p.active_project.name}`);
+      }
+    } else if (p.mode === "switched") {
+      clearChatMessages();
+      if (welcomeCard) welcomeCard.classList.add("hidden");
+      if (quickGrid) quickGrid.classList.remove("hidden");
+      sessionId = ev.session_id || "";
+      if (p.active_project && p.active_project.name) {
+        addBubble("tool", `Active project: ${p.active_project.name} (${p.active_project.folder_path || ""})`);
+      }
+    }
   } else if (ev.type === "done") {
     setLiveStatus("");
   } else if (ev.type === "error") {
@@ -593,6 +834,9 @@ window.myagent.onEvent((ev) => {
   }
 });
 
-// Load specialist agents and uploaded files immediately on startup (silent)
+// Load specialist agents, uploaded files, and last project state on startup
 window.myagent.reloadAgents();
 refreshUploadsList();
+if (window.myagent.getProjectState) {
+  window.myagent.getProjectState();
+}

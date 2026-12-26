@@ -1,6 +1,7 @@
 const { app, BrowserWindow, dialog, globalShortcut, ipcMain, screen } = require("electron");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const readline = require("node:readline");
 
@@ -227,6 +228,71 @@ ipcMain.handle("engine:cancel", (_ev, { session_id }) => {
 
 ipcMain.handle("engine:reload", () => {
   sendToEngine({ type: "agent.reload", session_id: "", payload: {} });
+  return { ok: true };
+});
+
+function defaultProjectsRoot() {
+  const dir = path.join(os.homedir(), "OpenskillProjects");
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+ipcMain.handle("projects:defaultRoot", () => {
+  return { ok: true, path: defaultProjectsRoot() };
+});
+
+ipcMain.handle("projects:pickFolder", async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: "Choose or Create Project Folder",
+    defaultPath: defaultProjectsRoot(),
+    properties: ["openDirectory", "createDirectory"],
+  });
+  if (result.canceled || !result.filePaths.length) {
+    return { ok: true, canceled: true, folder_path: "" };
+  }
+  return { ok: true, canceled: false, folder_path: result.filePaths[0] };
+});
+
+ipcMain.handle("projects:createFolder", (_ev, { parent_dir, folder_name }) => {
+  const baseDir = String(parent_dir || "").trim() || defaultProjectsRoot();
+  const safeName = String(folder_name || "")
+    .trim()
+    .replace(/[^a-zA-Z0-9 _-]/g, "_")
+    .replace(/\s+/g, " ")
+    .slice(0, 80);
+  if (!safeName) {
+    return { ok: false, error: "Please enter a valid project folder name." };
+  }
+  const target = path.resolve(baseDir, safeName);
+  fs.mkdirSync(target, { recursive: true });
+  return { ok: true, name: safeName, folder_path: target };
+});
+
+ipcMain.handle("projects:getState", () => {
+  sendToEngine({ type: "project.get_state", session_id: "", payload: {} });
+  return { ok: true };
+});
+
+ipcMain.handle("projects:create", (_ev, { name, folder_path }) => {
+  sendToEngine({
+    type: "project.create",
+    session_id: "",
+    payload: { name: String(name || ""), folder_path: String(folder_path || "") },
+  });
+  return { ok: true };
+});
+
+ipcMain.handle("projects:open", (_ev, { project_id, folder_path, name, resume_session }) => {
+  sendToEngine({
+    type: "project.open",
+    session_id: "",
+    payload: {
+      project_id: String(project_id || ""),
+      folder_path: String(folder_path || ""),
+      name: String(name || ""),
+      resume_session: resume_session !== false,
+    },
+  });
   return { ok: true };
 });
 

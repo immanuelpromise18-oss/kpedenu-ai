@@ -60,6 +60,11 @@ class AgentLoop:
         if resolved_id != "default":
             parts.append(f"## Active Agent\nYou are operating as specialist agent: {resolved_id}")
         parts.append(
+            f"## Active Project Workspace\n"
+            f"Working folder: {self.config.workspace_dir}\n"
+            "Save project files inside this folder unless the user specifies another path."
+        )
+        parts.append(
             "## Human Voice & Agent Computer\n"
             "- Talk warmly, naturally, and concisely like a real human teammate. Avoid robotic filler like "
             "'As an AI language model'. Write smooth, natural sentences that sound great when spoken aloud.\n"

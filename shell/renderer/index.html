@@ -26,6 +26,17 @@
       </div>
 
       <div class="panel">
+        <div class="panel-header-row">
+          <h2>Project</h2>
+          <button type="button" id="newProjectBtn" class="btn secondary btn-xs" title="Create a new project folder">+ New</button>
+        </div>
+        <select id="projectSelect" class="select-input">
+          <option value="">Default Workspace</option>
+        </select>
+        <div class="hint project-path" id="projectPathHint">No project folder selected</div>
+      </div>
+
+      <div class="panel">
         <h2>Specialist Agent</h2>
         <select id="agentSelect" class="select-input">
           <option value="default">Openskill Agent (All-in-One)</option>
@@ -228,6 +239,51 @@
         <button id="denyBtn" class="btn secondary">Don't allow</button>
         <button id="allowBtn" class="btn primary">Allow</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Welcome Back / Resume Previous Session Modal -->
+  <div id="resumeModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-card-accent">
+      <div class="modal-header">
+        <span class="badge info">WELCOME BACK</span>
+      </div>
+      <h3>Continue where you stopped?</h3>
+      <p class="approval-message">Pick up your previous session right where you left off, or start a new project folder.</p>
+      <div id="resumeSummary" class="resume-summary-box"></div>
+      <div class="modal-actions modal-actions-wrap">
+        <button type="button" id="resumeFreshBtn" class="btn ghost">Fresh Chat Here</button>
+        <button type="button" id="resumeNewProjectBtn" class="btn secondary">New Project / Folder</button>
+        <button type="button" id="resumeContinueBtn" class="btn primary">Continue Previous Session</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Project / Create Folder Modal -->
+  <div id="newProjectModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-card-accent">
+      <div class="modal-header">
+        <span class="badge info">NEW PROJECT</span>
+      </div>
+      <h3>Create a New Project Folder</h3>
+      <form id="newProjectForm" class="project-form">
+        <label class="form-field">
+          <span class="form-label">Project / Folder Name</span>
+          <input type="text" id="newProjectNameInput" class="text-input" placeholder="e.g., Ghana School Leads" required />
+        </label>
+        <div class="form-field">
+          <span class="form-label">Save Inside Folder</span>
+          <div class="input-row">
+            <input type="text" id="newProjectParentInput" class="text-input" placeholder="~/OpenskillProjects" />
+            <button type="button" id="browseProjectParentBtn" class="btn secondary btn-sm-text">Browse...</button>
+          </div>
+        </div>
+        <div class="modal-actions modal-actions-wrap">
+          <button type="button" id="openExistingFolderBtn" class="btn ghost">Open Existing Folder...</button>
+          <button type="button" id="cancelNewProjectBtn" class="btn secondary">Cancel</button>
+          <button type="submit" id="confirmNewProjectBtn" class="btn primary">Create &amp; Open</button>
+        </div>
+      </form>
     </div>
   </div>
 
