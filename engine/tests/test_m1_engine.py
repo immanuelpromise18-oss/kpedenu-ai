@@ -130,6 +130,43 @@ class TestM1Engine(unittest.TestCase):
         self.assertEqual(parsed.session_id, "s1")
         self.assertEqual(parsed.payload["text"], "hi")
 
+    def test_thought_signature_preserved_in_tool_history(self) -> None:
+        raw_tc = [
+            {
+                "id": "call_sig_1",
+                "type": "function",
+                "function": {"name": "fs.list", "arguments": "{}"},
+                "extra_content": {"google": {"thought_signature": "sig_abc123"}},
+            }
+        ]
+        seen_messages: list[list[dict[str, Any]]] = []
+
+        class SpyRouter(ModelRouter):
+            def __init__(self) -> None:
+                super().__init__([])
+                self.calls = 0
+
+            async def complete(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None, prefer_local: bool = False) -> ChatResponse:
+                seen_messages.append(list(messages))
+                self.calls += 1
+                if self.calls == 1:
+                    return ChatResponse("", [ToolCall("call_sig_1", "fs.list", {})], raw_tool_calls=raw_tc, provider_name="gemini", model="gemini-3.5-flash-lite")
+                return ChatResponse("Done listing.", provider_name="gemini", model="gemini-3.5-flash-lite")
+
+        loop = AgentLoop(self.config, SpyRouter(), self.memory, self.skills, self.tools, self.sentinel)
+        sid = self.memory.create_session()
+
+        async def emit(_: Event) -> None:
+            pass
+
+        async def approve(_: str, __: dict[str, Any], ___: PolicyVerdict) -> ApprovalDecision:
+            return ApprovalDecision.ALLOW
+
+        ans = asyncio.run(loop.run_turn(sid, "list files", emit, approve))
+        self.assertEqual(ans, "Done listing.")
+        assistant_msgs = [m for m in seen_messages[1] if m["role"] == "assistant" and m.get("tool_calls")]
+        self.assertEqual(assistant_msgs[0]["tool_calls"][0]["extra_content"]["google"]["thought_signature"], "sig_abc123")
+
 
 if __name__ == "__main__":
     unittest.main()

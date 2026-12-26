@@ -23,6 +23,7 @@ class ToolCall:
 class ChatResponse:
     content: str
     tool_calls: list[ToolCall] = field(default_factory=list)
+    raw_tool_calls: list[dict[str, Any]] = field(default_factory=list)
     provider_name: str = ""
     model: str = ""
 
@@ -101,7 +102,8 @@ class ModelRouter:
         content = msg.get("content") or ""
         parsed_calls: list[ToolCall] = []
 
-        for idx, raw_call in enumerate(msg.get("tool_calls") or []):
+        raw_tool_calls = list(msg.get("tool_calls") or [])
+        for idx, raw_call in enumerate(raw_tool_calls):
             fn = raw_call.get("function") or {}
             raw_args = fn.get("arguments") or "{}"
             if isinstance(raw_args, str):
@@ -122,6 +124,7 @@ class ModelRouter:
         return ChatResponse(
             content=content,
             tool_calls=parsed_calls,
+            raw_tool_calls=raw_tool_calls,
             provider_name=ep.name,
             model=str(data.get("model") or ep.model),
         )

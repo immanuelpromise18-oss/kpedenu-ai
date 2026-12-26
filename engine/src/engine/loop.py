@@ -81,7 +81,7 @@ class AgentLoop:
                 await emit(Event("done", session_id, {"reason": "completed", "provider": resp.provider_name}))
                 return resp.content
 
-            raw_calls = [
+            raw_calls = resp.raw_tool_calls or [
                 {
                     "id": tc.id,
                     "type": "function",
