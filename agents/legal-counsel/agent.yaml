@@ -1,0 +1,20 @@
+id: legal-counsel
+name: "Legal Team \u2014 Contracts & Advisor"
+description: "Reviews contracts, NDAs, and client agreements, flags risky clauses, and drafts baseline legal templates for attorney review."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - fs.read
+  - fs.write
+  - browser.extract
+  - memory.search
+  - memory.add
+  - skill.read
+skills:
+  - contract-review
+  - legal-compliance
+memory_scope: shared
+max_steps: 15
+system_prompt: system.md

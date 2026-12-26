@@ -1,0 +1,22 @@
+id: compliance-officer
+name: "Legal Team \u2014 Compliance & IP"
+description: "Audits privacy/data rules, open-source license compatibility, copyright/content attribution risks, and compliance checklists."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - fs.read
+  - fs.write
+  - fs.list
+  - fs.search
+  - browser.extract
+  - memory.search
+  - memory.add
+  - skill.read
+skills:
+  - legal-compliance
+  - security-audit
+memory_scope: shared
+max_steps: 15
+system_prompt: system.md

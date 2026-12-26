@@ -35,21 +35,25 @@ EXPECTED_AGENTS = {
     "video-editor",
     "brand-designer",
     "video-learner",
+    "legal-counsel",
+    "compliance-officer",
 }
 
 
 class TestSpecialists(unittest.TestCase):
-    def test_all_14_specialist_agents_exist(self) -> None:
+    def test_all_16_specialist_agents_exist(self) -> None:
         factory = AgentFactory(REPO_ROOT / "agents", REPO_ROOT / "skills")
         found = {a["id"] for a in factory.list_agents()}
         missing = EXPECTED_AGENTS - found
         self.assertEqual(missing, set(), f"Missing specialist agents: {missing}")
-        self.assertGreaterEqual(len(found), 14)
+        self.assertGreaterEqual(len(found), 16)
 
     def test_new_skills_load_in_registry(self) -> None:
         skills = SkillRegistry(REPO_ROOT / "skills")
         names = {s.name for s in skills.list_index()}
-        self.assertTrue({"recommendation-engine", "business-planning", "contact-finder"}.issubset(names))
+        self.assertTrue(
+            {"recommendation-engine", "business-planning", "contact-finder", "contract-review", "legal-compliance"}.issubset(names)
+        )
 
     def test_loop_loads_specialist_prompt_and_blocks_traversal(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -110,7 +114,7 @@ class TestSpecialists(unittest.TestCase):
         resp = asyncio.run(_run())
         self.assertEqual(resp["type"], "status")
         self.assertTrue(resp["payload"]["reloaded"])
-        self.assertGreaterEqual(len(resp["payload"].get("agents", [])), 14)
+        self.assertGreaterEqual(len(resp["payload"].get("agents", [])), 16)
 
 
 if __name__ == "__main__":
