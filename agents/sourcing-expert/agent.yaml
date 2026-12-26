@@ -1,0 +1,26 @@
+id: sourcing-expert
+name: "Product Sourcing Expert"
+description: "B2B sourcing & supplier vetting specialist: finds real suppliers and trade contacts, builds MOQ/price/certification matrices, estimates landed cost, and drafts RFQs."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen3.5:9b
+tools:
+  - places.find_contacts
+  - web.fetch
+  - web.search_wiki
+  - computer.open_url
+  - computer.screenshot
+  - computer.preview_file
+  - draft.create
+  - fs.read
+  - fs.write
+  - fs.list
+  - memory.search
+  - memory.add
+  - skill.read
+skills:
+  - product-sourcing
+memory_scope: shared
+max_steps: 20
+system_prompt: system.md

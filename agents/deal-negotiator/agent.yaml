@@ -1,0 +1,22 @@
+id: deal-negotiator
+name: "Deal Negotiation Expert"
+description: "B2B negotiation specialist: builds MOQ/price counteroffer ladders, compares Incoterms & payment terms, protects margin, and stages negotiation messages in Drafts Inbox."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen3.5:9b
+tools:
+  - draft.create
+  - draft.list
+  - web.fetch
+  - fs.read
+  - fs.write
+  - fs.list
+  - memory.search
+  - memory.add
+  - skill.read
+skills:
+  - deal-negotiation
+memory_scope: shared
+max_steps: 15
+system_prompt: system.md

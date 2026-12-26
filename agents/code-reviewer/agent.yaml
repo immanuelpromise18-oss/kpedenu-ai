@@ -1,0 +1,19 @@
+id: code-reviewer
+name: "Code & Document Reviewer"
+description: "Read-only QA & review specialist (Minimal preset): inspects code, PRs, architecture specs, and documents to flag bugs, security risks, and concrete improvements without modifying files."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - fs.read
+  - fs.list
+  - fs.search
+  - web.fetch
+  - memory.search
+  - skill.read
+skills:
+  - code-document-review
+memory_scope: shared
+max_steps: 14
+system_prompt: system.md

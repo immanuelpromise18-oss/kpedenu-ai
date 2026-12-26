@@ -1,0 +1,23 @@
+id: shopify-dropshipper
+name: "Shopify & Store Builder"
+description: "Storefront builder specialist: niche validation, Shopify/store architecture, high-converting product pages, upsell bundles, and launch checklists."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen3.5:9b
+tools:
+  - web.fetch
+  - computer.open_url
+  - computer.preview_file
+  - draft.create
+  - fs.read
+  - fs.write
+  - fs.list
+  - memory.search
+  - memory.add
+  - skill.read
+skills:
+  - shopify-store-builder
+memory_scope: shared
+max_steps: 18
+system_prompt: system.md

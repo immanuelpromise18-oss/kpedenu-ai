@@ -1,0 +1,24 @@
+id: financial-expert
+name: "Financial Expert"
+description: "Financial modeling & analysis specialist: builds unit economics, break-even analyses, cash-flow projections, scenario tables, spreadsheet audits, and risk notes."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - data.profile
+  - data.analyze
+  - data.clean_export
+  - data.dashboard
+  - computer.preview_file
+  - fs.read
+  - fs.write
+  - fs.list
+  - memory.search
+  - memory.add
+  - skill.read
+skills:
+  - financial-modeling
+memory_scope: shared
+max_steps: 18
+system_prompt: system.md

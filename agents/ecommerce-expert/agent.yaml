@@ -1,0 +1,26 @@
+id: ecommerce-expert
+name: "E-Commerce Expert"
+description: "Marketplace & e-commerce growth specialist: winning product selection, Amazon/marketplace listing optimization, review mining, pricing KPIs, and conversion audits."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen3.5:9b
+tools:
+  - web.fetch
+  - web.search_wiki
+  - data.profile
+  - data.analyze
+  - data.dashboard
+  - computer.preview_file
+  - draft.create
+  - fs.read
+  - fs.write
+  - fs.list
+  - memory.search
+  - memory.add
+  - skill.read
+skills:
+  - ecommerce-operations
+memory_scope: shared
+max_steps: 18
+system_prompt: system.md

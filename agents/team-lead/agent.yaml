@@ -1,0 +1,27 @@
+id: team-lead
+name: "Team Lead (Coordinator)"
+description: "Multi-agent coordinator inspired by Accio Work Team Lead: decomposes complex goals into a live checklist, delegates subtasks to specialists, reviews quality, and delivers one cohesive result."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen3.5:9b
+tools:
+  - plan.update
+  - agent.list
+  - agent.read
+  - agent.delegate
+  - draft.create
+  - draft.list
+  - fs.read
+  - fs.write
+  - fs.list
+  - memory.search
+  - memory.add
+  - skill.read
+  - job.create
+  - briefing.generate
+skills:
+  - multi-agent-team-lead
+memory_scope: shared
+max_steps: 20
+system_prompt: system.md

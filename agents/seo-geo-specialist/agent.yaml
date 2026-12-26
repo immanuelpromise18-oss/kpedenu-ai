@@ -1,0 +1,24 @@
+id: seo-geo-specialist
+name: "SEO & GEO Specialist"
+description: "Search & AI-visibility specialist: traditional SEO plus Generative Engine Optimization (GEO), keyword clustering, on-page audits, JSON-LD schema, and content briefs."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen3.5:9b
+tools:
+  - web.fetch
+  - web.search_wiki
+  - computer.open_url
+  - computer.preview_file
+  - draft.create
+  - fs.read
+  - fs.write
+  - fs.list
+  - memory.search
+  - memory.add
+  - skill.read
+skills:
+  - seo-geo-growth
+memory_scope: shared
+max_steps: 18
+system_prompt: system.md

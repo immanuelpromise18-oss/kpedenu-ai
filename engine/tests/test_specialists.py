@@ -39,6 +39,16 @@ EXPECTED_AGENTS = {
     "video-learner",
     "legal-counsel",
     "compliance-officer",
+    "team-lead",
+    "sourcing-expert",
+    "ecommerce-expert",
+    "shopify-dropshipper",
+    "deal-negotiator",
+    "product-manager",
+    "financial-expert",
+    "code-reviewer",
+    "seo-geo-specialist",
+    "hr-operations",
 }
 
 
@@ -48,7 +58,7 @@ class TestSpecialists(unittest.TestCase):
         found = {a["id"] for a in factory.list_agents()}
         missing = EXPECTED_AGENTS - found
         self.assertEqual(missing, set(), f"Missing specialist agents: {missing}")
-        self.assertGreaterEqual(len(found), 18)
+        self.assertGreaterEqual(len(found), 28)
 
     def test_new_skills_load_in_registry(self) -> None:
         skills = SkillRegistry(REPO_ROOT / "skills")
@@ -62,6 +72,16 @@ class TestSpecialists(unittest.TestCase):
                 "contact-finder",
                 "contract-review",
                 "legal-compliance",
+                "multi-agent-team-lead",
+                "product-sourcing",
+                "ecommerce-operations",
+                "shopify-store-builder",
+                "deal-negotiation",
+                "product-management",
+                "financial-modeling",
+                "code-document-review",
+                "seo-geo-growth",
+                "hr-operations-workflow",
             }.issubset(names)
         )
 
@@ -87,6 +107,14 @@ class TestSpecialists(unittest.TestCase):
                 data_prompt = loop._build_system_prompt("data-analyst")
                 self.assertIn("Data Analyst", data_prompt)
                 self.assertIn("computer.preview_file", data_prompt)
+
+                tl_prompt = loop._build_system_prompt("team-lead")
+                self.assertIn("Team Lead", tl_prompt)
+                self.assertIn("plan.update", tl_prompt)
+
+                src_prompt = loop._build_system_prompt("sourcing-expert")
+                self.assertIn("Product Sourcing Expert", src_prompt)
+                self.assertIn("draft.create", src_prompt)
 
                 # Path traversal must safely fall back to default persona
                 safe_prompt = loop._build_system_prompt("../etc")
@@ -128,7 +156,7 @@ class TestSpecialists(unittest.TestCase):
         resp = asyncio.run(_run())
         self.assertEqual(resp["type"], "status")
         self.assertTrue(resp["payload"]["reloaded"])
-        self.assertGreaterEqual(len(resp["payload"].get("agents", [])), 18)
+        self.assertGreaterEqual(len(resp["payload"].get("agents", [])), 28)
 
 
 if __name__ == "__main__":

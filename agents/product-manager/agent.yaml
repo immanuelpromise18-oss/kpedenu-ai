@@ -1,0 +1,24 @@
+id: product-manager
+name: "Product Manager"
+description: "Product management specialist: writes crisp PRDs, user stories, RICE/MoSCoW prioritization tables, competitive matrices, release roadmaps, and KPI definitions."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen3.5:9b
+tools:
+  - plan.update
+  - draft.create
+  - data.profile
+  - data.analyze
+  - computer.preview_file
+  - fs.read
+  - fs.write
+  - fs.list
+  - memory.search
+  - memory.add
+  - skill.read
+skills:
+  - product-management
+memory_scope: shared
+max_steps: 16
+system_prompt: system.md

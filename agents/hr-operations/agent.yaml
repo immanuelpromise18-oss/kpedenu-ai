@@ -1,0 +1,23 @@
+id: hr-operations
+name: "HR & Operations Assistant"
+description: "People & operations specialist: creates job descriptions, interview rubrics, onboarding checklists, SOPs, logistics plans, and recurring operational briefings."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen3.5:9b
+tools:
+  - plan.update
+  - draft.create
+  - job.create
+  - briefing.generate
+  - fs.read
+  - fs.write
+  - fs.list
+  - memory.search
+  - memory.add
+  - skill.read
+skills:
+  - hr-operations-workflow
+memory_scope: shared
+max_steps: 15
+system_prompt: system.md
