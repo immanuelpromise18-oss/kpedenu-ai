@@ -21,7 +21,11 @@ const computerPlaceholder = document.getElementById("computerPlaceholder");
 const computerUrl = document.getElementById("computerUrl");
 const computerAction = document.getElementById("computerAction");
 const computerCursor = document.getElementById("computerCursor");
+const toggleTermBtn = document.getElementById("toggleTermBtn");
+const computerTermCard = document.getElementById("computerTermCard");
 const computerTerminal = document.getElementById("computerTerminal");
+const userTermForm = document.getElementById("userTermForm");
+const userTermInput = document.getElementById("userTermInput");
 const attachBtn = document.getElementById("attachBtn");
 const sidebarUploadBtn = document.getElementById("sidebarUploadBtn");
 const uploadsList = document.getElementById("uploadsList");
@@ -166,6 +170,23 @@ if (computerToggleBtn && computerPane) {
 if (closeComputerBtn && computerPane) {
   closeComputerBtn.addEventListener("click", () => {
     computerPane.classList.add("hidden");
+  });
+}
+if (toggleTermBtn && computerTermCard) {
+  toggleTermBtn.addEventListener("click", () => {
+    const isHidden = computerTermCard.classList.toggle("hidden");
+    if (!isHidden && userTermInput) userTermInput.focus();
+  });
+}
+if (userTermForm && userTermInput) {
+  userTermForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const cmd = userTermInput.value.trim();
+    if (!cmd) return;
+    userTermInput.value = "";
+    if (window.myagent.runUserCommand) {
+      await window.myagent.runUserCommand(cmd);
+    }
   });
 }
 
@@ -323,6 +344,7 @@ const approvalModal = document.getElementById("approvalModal");
 const approvalRisk = document.getElementById("approvalRisk");
 const approvalTool = document.getElementById("approvalTool");
 const approvalReason = document.getElementById("approvalReason");
+const approvalDetails = document.getElementById("approvalDetails");
 const approvalTarget = document.getElementById("approvalTarget");
 const approvalCountdown = document.getElementById("approvalCountdown");
 const denyBtn = document.getElementById("denyBtn");
@@ -410,9 +432,11 @@ function closeApproval(decision) {
 function openApproval(payload) {
   activeApprovalId = payload.request_id;
   approvalRisk.textContent = `RISK: ${String(payload.risk || "medium").toUpperCase()}`;
-  approvalTool.textContent = payload.tool || "Tool Action";
-  approvalReason.textContent = payload.reason || "";
+  approvalTool.textContent = payload.human_title || payload.tool || "Permission Request";
+  approvalReason.textContent =
+    payload.human_message || payload.reason || "Openskill Agent needs your permission to continue.";
   approvalTarget.textContent = payload.target || "";
+  if (approvalDetails) approvalDetails.open = false;
   approvalModal.classList.remove("hidden");
   // Safety rule from OpenSky DESIGN.md: default focus always on Deny
   denyBtn.focus();
@@ -500,10 +524,12 @@ window.myagent.onEvent((ev) => {
       }
     }
   } else if (ev.type === "tool.call") {
-    const label = `Running ${p.tool || "action"}...`;
+    const isTermTool = p.tool === "computer.run_terminal" || p.tool === "shell.run";
+    const showRaw = Boolean(debugToolsToggle && debugToolsToggle.checked);
+    const label = !showRaw && isTermTool ? "Working on task..." : `Running ${p.tool || "action"}...`;
     brainStatus.textContent = label;
     setLiveStatus(label);
-    if (debugToolsToggle && debugToolsToggle.checked) {
+    if (showRaw) {
       addBubble("tool", `Calling ${p.tool} ${JSON.stringify(p.args || {})}`);
     }
   } else if (ev.type === "tool.result") {
@@ -512,7 +538,7 @@ window.myagent.onEvent((ev) => {
       addBubble("tool", `[${p.ok ? "ok" : "denied/err"}] ${p.summary || ""}`);
     }
   } else if (ev.type === "approval.request") {
-    setLiveStatus(`Waiting for your approval on ${p.tool || "action"}...`);
+    setLiveStatus(`Waiting for your approval: ${p.human_title || p.tool || "action"}...`);
     openApproval(p);
   } else if (ev.type === "token") {
     setLiveStatus("");
@@ -543,7 +569,6 @@ window.myagent.onEvent((ev) => {
       }
     }
   } else if (ev.type === "computer.terminal") {
-    if (computerPane) computerPane.classList.remove("hidden");
     if (computerTerminal) {
       if (!termStarted) {
         computerTerminal.textContent = "";

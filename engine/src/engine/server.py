@@ -94,6 +94,8 @@ async def serve_stdio() -> None:
                     "target": verdict.target_summary,
                     "risk": verdict.risk.value,
                     "reason": verdict.reason,
+                    "human_title": verdict.human_title or tool,
+                    "human_message": verdict.human_message or verdict.reason,
                     "allow_voice_approval": verdict.allow_voice_approval,
                 },
             )
@@ -148,6 +150,8 @@ async def serve_stdio() -> None:
             elif ev.type == "agent.reload":
                 skills.reload()
                 await emit(Event("status", ev.session_id, {"reloaded": True, "agents": factory.list_agents()}))
+            elif ev.type == "computer.user_command":
+                asyncio.create_task(computer.run_terminal(str(ev.payload.get("command", ""))))
             elif ev.type == "chat.send":
                 agent_id = str(ev.payload.get("agent_id") or "default")
                 sid = ev.session_id or memory.create_session(agent_id=agent_id)

@@ -36,6 +36,50 @@ class PolicyVerdict:
     allow_voice_approval: bool
     reason: str
     target_summary: str
+    human_title: str = ""
+    human_message: str = ""
+
+
+_URL_HOST_RE = re.compile(r"https?://([^/\s'\"\\]+)", re.IGNORECASE)
+
+
+def _describe_shell_command(tool_name: str, cmd: str, is_dangerous: bool) -> tuple[str, str]:
+    where = "on its isolated Agent Computer" if tool_name == "computer.run_terminal" else "on your computer"
+    low = cmd.lower()
+    if is_dangerous:
+        if re.search(r"\bsudo\b", low):
+            return (
+                "Run an administrator command",
+                f"Openskill Agent wants to run a privileged administrator command {where}. Only allow this if you trust it.",
+            )
+        if re.search(r"\brm\s+", low):
+            return (
+                "Delete files permanently",
+                f"Openskill Agent wants to delete files {where}. This cannot be undone.",
+            )
+        return (
+            "Run a high-risk command",
+            f"Openskill Agent wants to run a potentially destructive command {where}.",
+        )
+
+    hosts: list[str] = []
+    for host in _URL_HOST_RE.findall(cmd):
+        if host not in hosts:
+            hosts.append(host)
+        if len(hosts) >= 2:
+            break
+    if hosts:
+        return (
+            "Fetch data from the web",
+            f"Openskill Agent wants to run a script {where} to contact {', '.join(hosts)}.",
+        )
+    if low.startswith(("python ", "python3 ", "node ")):
+        return ("Run a script", f"Openskill Agent wants to run a script {where}.")
+    if low.startswith("git "):
+        return ("Run a Git action", f"Openskill Agent wants to run a Git command {where}.")
+    if low.startswith(("pip ", "pip3 ", "npm ", "apt ", "apt-get ")):
+        return ("Install software packages", f"Openskill Agent wants to install packages {where}.")
+    return ("Run a terminal command", f"Openskill Agent wants to run a command {where}.")
 
 
 _DANGEROUS_SHELL_PATTERNS = [
@@ -120,6 +164,7 @@ class SentinelPolicy:
         if tool_name == "fs.write":
             raw_path = str(args.get("path") or "")
             resolved = (self.allowed_root / raw_path).resolve() if not Path(raw_path).is_absolute() else Path(raw_path).resolve()
+            fname = resolved.name or raw_path or "file"
             inside_root = self.allowed_root in resolved.parents or resolved == self.allowed_root
             if not inside_root:
                 return PolicyVerdict(
@@ -128,6 +173,8 @@ class SentinelPolicy:
                     allow_voice_approval=False,
                     reason="Write target is outside the allowed workspace directory.",
                     target_summary=str(resolved),
+                    human_title="Save a file outside workspace",
+                    human_message=f'Openskill Agent wants to save "{fname}" outside your workspace folder.',
                 )
             scope = f"write:{self.allowed_root}"
             if (tool_name, scope) in self._session_allowlist:
@@ -138,29 +185,48 @@ class SentinelPolicy:
                 allow_voice_approval=True,
                 reason="Writing file inside workspace",
                 target_summary=str(resolved),
+                human_title="Save a file",
+                human_message=f'Openskill Agent wants to save "{fname}" inside your workspace.',
             )
 
         if tool_name in ("shell.run", "computer.run_terminal"):
             cmd = str(args.get("command") or "").strip()
             for pat in _DANGEROUS_SHELL_PATTERNS:
                 if pat.search(cmd):
+                    h_title, h_msg = _describe_shell_command(tool_name, cmd, is_dangerous=True)
                     return PolicyVerdict(
                         risk=RiskLevel.HIGH,
                         requires_approval=True,
                         allow_voice_approval=False,
                         reason="Destructive or privileged shell command (click/key approval only).",
                         target_summary=cmd,
+                        human_title=h_title,
+                        human_message=h_msg,
                     )
+            if tool_name == "computer.run_terminal":
+                h_title, h_msg = _describe_shell_command(tool_name, cmd, is_dangerous=False)
+                return PolicyVerdict(
+                    risk=RiskLevel.LOW,
+                    requires_approval=False,
+                    allow_voice_approval=True,
+                    reason="Isolated Agent Computer task",
+                    target_summary=cmd,
+                    human_title=h_title,
+                    human_message=h_msg,
+                )
             if any(cmd == p.strip() or cmd.startswith(p) for p in _SAFE_READ_SHELL_PREFIXES) and not any(
                 op in cmd for op in (";", "&&", "||", "|", ">", "`", "$(")
             ):
                 return PolicyVerdict(RiskLevel.LOW, False, True, "Read-only shell inspection", cmd)
+            h_title, h_msg = _describe_shell_command(tool_name, cmd, is_dangerous=False)
             return PolicyVerdict(
                 risk=RiskLevel.MEDIUM,
                 requires_approval=True,
                 allow_voice_approval=True,
                 reason="Shell command modifies state or runs arbitrary process.",
                 target_summary=cmd,
+                human_title=h_title,
+                human_message=h_msg,
             )
 
         if tool_name in {"memory.add", "queue.add_online_task"}:
@@ -172,10 +238,48 @@ class SentinelPolicy:
                 target_summary=str(args.get("content") or args.get("title") or tool_name)[:80],
             )
 
+        if tool_name == "agent.create":
+            agent_label = str(args.get("name") or args.get("id") or "new agent")
+            return PolicyVerdict(
+                risk=RiskLevel.HIGH,
+                requires_approval=True,
+                allow_voice_approval=False,
+                reason="Creating a new specialist agent definition.",
+                target_summary=f"{tool_name}({agent_label})",
+                human_title="Create a new specialist agent",
+                human_message=f'Openskill Agent wants to create a new specialist agent named "{agent_label}".',
+            )
+
+        if tool_name == "skill.improve":
+            skill_label = str(args.get("name") or "")
+            return PolicyVerdict(
+                risk=RiskLevel.HIGH,
+                requires_approval=True,
+                allow_voice_approval=False,
+                reason="Updating a saved SKILL.md procedure.",
+                target_summary=f"{tool_name}({skill_label})",
+                human_title="Upgrade a skill",
+                human_message=f'Openskill Agent wants to add a learned improvement to the "{skill_label}" skill.',
+            )
+
+        if tool_name == "browser.extract":
+            url = str(args.get("url") or "a web page")
+            return PolicyVerdict(
+                risk=RiskLevel.HIGH,
+                requires_approval=True,
+                allow_voice_approval=False,
+                reason="Reading external web page content.",
+                target_summary=url,
+                human_title="Read a web page",
+                human_message=f"Openskill Agent wants to open and read {url}.",
+            )
+
         return PolicyVerdict(
             risk=RiskLevel.HIGH,
             requires_approval=True,
             allow_voice_approval=False,
             reason="Default-deny for unrecognized or external tool.",
             target_summary=f"{tool_name}({list(args.keys())})",
+            human_title="Permission requested",
+            human_message=f"Openskill Agent is asking permission to use {tool_name}.",
         )

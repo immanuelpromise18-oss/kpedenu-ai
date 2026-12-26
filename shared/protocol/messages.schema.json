@@ -20,6 +20,7 @@
         "overlay.update",
         "computer.frame",
         "computer.terminal",
+        "computer.user_command",
         "voice.audio",
         "voice.speak_request",
         "status",

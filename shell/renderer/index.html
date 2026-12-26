@@ -181,7 +181,10 @@
           <strong>Agent Computer</strong>
           <span id="computerAction" class="computer-action">Standby</span>
         </div>
-        <button type="button" id="closeComputerBtn" class="btn ghost btn-sm" title="Hide Agent Computer">&times;</button>
+        <div class="computer-header-actions">
+          <button type="button" id="toggleTermBtn" class="btn ghost btn-xs" title="Show terminal to run your own command">Terminal</button>
+          <button type="button" id="closeComputerBtn" class="btn ghost btn-sm" title="Hide Agent Computer">&times;</button>
+        </div>
       </div>
       <div class="computer-url-bar">
         <span class="url-lock" aria-hidden="true">
@@ -197,9 +200,13 @@
         <div id="computerPlaceholder" class="computer-placeholder">Agent Computer ready — ask any specialist to browse, research, or run commands to watch them work live here.</div>
         <div id="computerCursor" class="computer-cursor hidden"></div>
       </div>
-      <div class="computer-term-card">
+      <div id="computerTermCard" class="computer-term-card hidden">
         <div class="computer-term-header">Terminal · Isolated Workspace</div>
-        <pre id="computerTerminal" class="computer-terminal">$ Waiting for agent commands...</pre>
+        <pre id="computerTerminal" class="computer-terminal">$ Waiting for your commands...</pre>
+        <form id="userTermForm" class="term-input-row">
+          <span class="term-prompt">$</span>
+          <input type="text" id="userTermInput" class="term-input" placeholder="Run your own command..." />
+        </form>
       </div>
     </section>
   </div>
@@ -211,9 +218,12 @@
         <span class="badge warn" id="approvalRisk">APPROVAL REQUIRED</span>
         <span id="approvalCountdown" class="countdown">24s</span>
       </div>
-      <h3 id="approvalTool">Tool Action</h3>
-      <p id="approvalReason" class="muted"></p>
-      <pre id="approvalTarget" class="code-box"></pre>
+      <h3 id="approvalTool">Permission Request</h3>
+      <p id="approvalReason" class="approval-message"></p>
+      <details id="approvalDetails" class="approval-details">
+        <summary>View technical details</summary>
+        <pre id="approvalTarget" class="code-box"></pre>
+      </details>
       <div class="modal-actions">
         <button id="denyBtn" class="btn secondary">Don't allow</button>
         <button id="allowBtn" class="btn primary">Allow</button>

@@ -230,6 +230,11 @@ ipcMain.handle("engine:reload", () => {
   return { ok: true };
 });
 
+ipcMain.handle("computer:runUserCommand", (_ev, { command }) => {
+  sendToEngine({ type: "computer.user_command", session_id: "", payload: { command: String(command || "") } });
+  return { ok: true };
+});
+
 app.whenReady().then(() => {
   createMainWindow();
   createOverlayWindow();

@@ -66,6 +66,18 @@ class TestAgentComputerAndVoice(unittest.TestCase):
             self.assertEqual(rm_v.risk, RiskLevel.HIGH)
             self.assertTrue(rm_v.requires_approval)
             self.assertFalse(rm_v.allow_voice_approval)
+            self.assertEqual(rm_v.human_title, "Delete files permanently")
+
+            web_cmd = "python3 -c \"import urllib.request; urllib.request.urlopen('https://lite.duckduckgo.com/lite/')\""
+            comp_web_v = sentinel.evaluate("computer.run_terminal", {"command": web_cmd})
+            self.assertEqual(comp_web_v.risk, RiskLevel.LOW)
+            self.assertFalse(comp_web_v.requires_approval)
+
+            web_v = sentinel.evaluate("shell.run", {"command": web_cmd})
+            self.assertEqual(web_v.risk, RiskLevel.MEDIUM)
+            self.assertTrue(web_v.requires_approval)
+            self.assertEqual(web_v.human_title, "Fetch data from the web")
+            self.assertIn("lite.duckduckgo.com", web_v.human_message)
 
     def test_pcm_to_wav_and_clean_for_speech(self) -> None:
         fake_pcm = b"\x00\x00" * 240  # 10ms silence at 24 kHz 16-bit mono
