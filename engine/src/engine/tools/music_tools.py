@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
 import struct
+import subprocess
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Awaitable, Callable
 
+from engine.protocol import Event
 from engine.tools.registry import ToolRegistry, ToolSpec
 
 TPQN = 480  # ticks per quarter note
@@ -242,9 +245,55 @@ def write_midi_file(
     }
 
 
+def linux_path_to_wine_path(path: Path) -> str:
+    """Convert a POSIX path like /home/user/song.mid into Wine Z:\\home\\user\\song.mid."""
+    posix = str(path.resolve())
+    return "Z:" + posix.replace("/", "\\")
+
+
+def resolve_daw_launch(daw: str = "auto", midi_path: Path | None = None) -> tuple[list[str] | None, str, str]:
+    """Return (exec_cmd, daw_label, passed_path) for FL Studio 2026 or SoundCraft."""
+    pref = str(daw or "auto").strip().lower().replace(" ", "")
+    fl_candidates = [
+        Path.home() / ".local" / "bin" / "flstudio",
+        Path("/home/promise/.local/bin/flstudio"),
+    ]
+    fl_bin: str | None = next((str(p) for p in fl_candidates if p.is_file()), None) or shutil.which("flstudio")
+    has_flatpak = bool(shutil.which("flatpak"))
+
+    def _fl_cmd() -> tuple[list[str], str, str]:
+        assert fl_bin is not None
+        if midi_path is not None:
+            wpath = linux_path_to_wine_path(midi_path)
+            return [fl_bin, wpath], "FL Studio 2026", wpath
+        return [fl_bin], "FL Studio 2026", ""
+
+    def _sc_cmd() -> tuple[list[str], str, str]:
+        if midi_path is not None:
+            sp = str(midi_path.resolve())
+            return ["flatpak", "run", "ai.storyteller.soundcraft", sp], "SoundCraft", sp
+        return ["flatpak", "run", "ai.storyteller.soundcraft"], "SoundCraft", ""
+
+    if pref in ("flstudio", "flstudio2026", "fl"):
+        if fl_bin:
+            return _fl_cmd()
+        return None, "", ""
+    if pref in ("soundcraft", "sc"):
+        if has_flatpak:
+            return _sc_cmd()
+        return None, "", ""
+    # auto: prefer FL Studio 2026 when installed, else SoundCraft
+    if fl_bin:
+        return _fl_cmd()
+    if has_flatpak:
+        return _sc_cmd()
+    return None, "", ""
+
+
 def register_music_tools(
     registry: ToolRegistry,
     workspace_getter: Callable[[], Path] | None = None,
+    emit_overlay: Callable[[Event], Awaitable[None]] | None = None,
 ) -> None:
     def _ws() -> Path:
         return workspace_getter().resolve() if workspace_getter else Path.cwd().resolve()
@@ -262,6 +311,54 @@ def register_music_tools(
         except Exception as exc:  # noqa: BLE001
             return json.dumps({"ok": False, "error": str(exc)}, indent=2)
 
+    async def music_open_in_daw(args: dict[str, Any]) -> str:
+        raw_midi = str(args.get("midi_path") or "").strip()
+        daw = str(args.get("daw") or "auto").strip()
+        midi_file: Path | None = None
+        if raw_midi:
+            cand = Path(raw_midi).expanduser()
+            resolved = cand.resolve() if cand.is_absolute() else (_ws() / cand).resolve()
+            if not resolved.is_file():
+                return json.dumps({"ok": False, "error": f"MIDI file not found: {raw_midi}"}, indent=2)
+            midi_file = resolved
+
+        cmd, daw_label, passed_path = resolve_daw_launch(daw=daw, midi_path=midi_file)
+        if not cmd:
+            return json.dumps(
+                {"ok": False, "error": f"Could not find requested DAW '{daw}' (checked FL Studio 2026 & SoundCraft)."},
+                indent=2,
+            )
+
+        if emit_overlay is not None:
+            await emit_overlay(Event("overlay.update", "", {"caption": f"Openskill Agent · Opening {daw_label}..."}))
+
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        await asyncio.sleep(3.5)
+
+        return json.dumps(
+            {
+                "ok": True,
+                "daw": daw_label,
+                "midi_path": str(midi_file) if midi_file else "",
+                "passed_path": passed_path,
+                "fl_studio_shortcuts": {
+                    "import_midi": ["ctrl", "shift", "m"],
+                    "channel_rack": ["f6"],
+                    "piano_roll": ["f7"],
+                    "mixer": ["f9"],
+                    "playlist": ["f5"],
+                    "play_stop": ["space"],
+                },
+                "next_step": (
+                    f"{daw_label} is now launching on your laptop. You MUST call desktop.see_screen next "
+                    "(and desktop.wait if it is still loading) to view the real DAW window, confirm the MIDI "
+                    "import dialog or open Piano Roll (F7) & Mixer (F9), drag mixer faders/notes with desktop.drag, "
+                    "and press Space to play real DAW instruments. NEVER write Python math.sin WAV scripts."
+                ),
+            },
+            indent=2,
+        )
+
     registry.register(
         ToolSpec(
             "music.create_midi",
@@ -277,5 +374,19 @@ def register_music_tools(
                 },
             },
             music_create_midi,
+        )
+    )
+    registry.register(
+        ToolSpec(
+            "music.open_in_daw",
+            "Launch the user's real music DAW (FL Studio 2026 via Wine Z:\\ path or SoundCraft Flatpak) directly with a generated .mid file so you can arrange, mix, and play it live on screen.",
+            {
+                "type": "object",
+                "properties": {
+                    "midi_path": {"type": "string", "description": "Path to the .mid file to open in the DAW (optional)"},
+                    "daw": {"type": "string", "description": "flstudio, soundcraft, or auto (default auto)"},
+                },
+            },
+            music_open_in_daw,
         )
     )

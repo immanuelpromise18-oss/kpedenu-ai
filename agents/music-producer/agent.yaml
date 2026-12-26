@@ -1,0 +1,30 @@
+id: music-producer
+name: "Music Producer (DAW)"
+description: "Real DAW music production specialist: creates multi-track .mid arrangements (Reggae, Highlife, Worship, Afrobeat), opens them in FL Studio 2026 or SoundCraft, and works live on screen."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - music.create_midi
+  - music.open_in_daw
+  - desktop.list_apps
+  - desktop.open_app
+  - desktop.see_screen
+  - desktop.click
+  - desktop.drag
+  - desktop.type
+  - desktop.press_keys
+  - desktop.scroll
+  - desktop.wait
+  - fs.read
+  - fs.write
+  - fs.list
+  - memory.search
+  - memory.add
+  - skill.read
+skills:
+  - daw-music-production
+memory_scope: shared
+max_steps: 30
+system_prompt: system.md

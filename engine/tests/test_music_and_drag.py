@@ -16,7 +16,7 @@ from engine.safety import RiskLevel, SentinelPolicy
 from engine.skills import SkillRegistry
 from engine.tools import ToolRegistry
 from engine.tools.hands_and_factory import register_hands_and_factory_tools
-from engine.tools.music_tools import register_music_tools, write_midi_file
+from engine.tools.music_tools import linux_path_to_wine_path, register_music_tools, write_midi_file
 
 
 class TestMusicAndDrag(unittest.TestCase):
@@ -57,6 +57,15 @@ class TestMusicAndDrag(unittest.TestCase):
             v = sentinel.evaluate("music.create_midi", {"genre": "roots-reggae"})
             self.assertEqual(v.risk, RiskLevel.LOW)
             self.assertFalse(v.requires_approval)
+
+            self.assertIsNotNone(reg.get("music.open_in_daw"))
+            v_daw = sentinel.evaluate("music.open_in_daw", {"daw": "flstudio"})
+            self.assertEqual(v_daw.risk, RiskLevel.LOW)
+            self.assertFalse(v_daw.requires_approval)
+            self.assertEqual(
+                linux_path_to_wine_path(ws / "song.mid"),
+                "Z:" + str((ws / "song.mid").resolve()).replace("/", "\\"),
+            )
 
     def test_portal_helper_and_desktop_drag_registered(self) -> None:
         repo_root = Path(__file__).resolve().parents[2]

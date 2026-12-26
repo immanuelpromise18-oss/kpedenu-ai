@@ -24,6 +24,7 @@ EXPECTED_AGENTS = {
     "default",
     "research-analyst",
     "data-analyst",
+    "music-producer",
     "planner",
     "business-planner",
     "content-planner",
@@ -47,7 +48,7 @@ class TestSpecialists(unittest.TestCase):
         found = {a["id"] for a in factory.list_agents()}
         missing = EXPECTED_AGENTS - found
         self.assertEqual(missing, set(), f"Missing specialist agents: {missing}")
-        self.assertGreaterEqual(len(found), 17)
+        self.assertGreaterEqual(len(found), 18)
 
     def test_new_skills_load_in_registry(self) -> None:
         skills = SkillRegistry(REPO_ROOT / "skills")
@@ -55,6 +56,7 @@ class TestSpecialists(unittest.TestCase):
         self.assertTrue(
             {
                 "data-analysis",
+                "daw-music-production",
                 "recommendation-engine",
                 "business-planning",
                 "contact-finder",
@@ -126,7 +128,7 @@ class TestSpecialists(unittest.TestCase):
         resp = asyncio.run(_run())
         self.assertEqual(resp["type"], "status")
         self.assertTrue(resp["payload"]["reloaded"])
-        self.assertGreaterEqual(len(resp["payload"].get("agents", [])), 17)
+        self.assertGreaterEqual(len(resp["payload"].get("agents", [])), 18)
 
 
 if __name__ == "__main__":

@@ -881,6 +881,7 @@ window.myagent.onEvent((ev) => {
       else if (p.tool === "desktop.scroll") label = "Scrolling on your desktop...";
       else if (p.tool === "desktop.wait") label = (p.args && p.args.reason) || "Waiting for app to load...";
       else if (p.tool === "music.create_midi") label = "Creating real multi-track MIDI file...";
+      else if (p.tool === "music.open_in_daw") label = "Opening your music DAW with MIDI...";
       else if (p.tool === "data.profile") label = "Profiling dataset statistics...";
       else if (p.tool === "data.analyze") label = "Running data aggregation and analysis...";
       else if (p.tool === "data.clean_export") label = "Cleaning and exporting spreadsheet...";

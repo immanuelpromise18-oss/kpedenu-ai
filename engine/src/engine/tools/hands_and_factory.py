@@ -266,7 +266,7 @@ def register_hands_and_factory_tools(
         registry.register(
             ToolSpec(
                 "agent.delegate",
-                "Delegate a subtask to a specialist agent (e.g., research-analyst, data-analyst, planner, business-planner, content-planner, software-engineer, recommendation-advisor, security-expert, social-media-marketer, contact-researcher, client-finder, video-editor, brand-designer, video-learner, legal-counsel, compliance-officer) in an isolated sub-session.",
+                "Delegate a subtask to a specialist agent (e.g., research-analyst, data-analyst, music-producer, planner, business-planner, content-planner, software-engineer, recommendation-advisor, security-expert, social-media-marketer, contact-researcher, client-finder, video-editor, brand-designer, video-learner, legal-counsel, compliance-officer) in an isolated sub-session.",
                 {
                     "type": "object",
                     "properties": {

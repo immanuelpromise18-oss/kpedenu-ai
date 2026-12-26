@@ -80,10 +80,11 @@ class AgentLoop:
             f"- **Live Laptop Desktop status:** {desktop_state}\n"
             "- When the user asks to **open a real app on their laptop** (FL Studio 2026, SoundCraft, ArtCraft, OBS, Chrome, etc.), "
             "**make sounds/MIDIs/mixing like a real person**, or **watch you work live**:\n"
-            "  1) **NEVER build fake HTML pages or raw `math.sin` beep-boop WAV scripts!**\n"
-            "  2) For music/MIDI work, generate real multi-track Standard MIDI Files (`.mid`) via `music.create_midi`, "
-            "launch the real DAW (`desktop.open_app`), inspect its real screen (`desktop.see_screen`), and visibly operate it "
-            "with `desktop.click`, `desktop.drag` (faders, knobs, Piano Roll notes), `desktop.type`, `desktop.press_keys`, `desktop.scroll`, and `desktop.wait`!\n"
+            "  1) **NEVER build fake HTML pages or raw `math.sin` / `aplay` beep-boop WAV scripts!**\n"
+            "  2) For music/MIDI work in a DAW, ALWAYS call `music.create_midi` to generate a real multi-track `.mid` file, "
+            "then call `music.open_in_daw(midi_path=..., daw='flstudio' | 'soundcraft')` to open it straight inside the user's real DAW (FL Studio 2026 via Wine `Z:\\` path or SoundCraft Flatpak), "
+            "then call `desktop.see_screen` (and `desktop.wait` while loading) and visibly operate the DAW live with "
+            "`desktop.click`, `desktop.drag` (faders, knobs, Piano Roll notes), `desktop.type`, `desktop.press_keys` (`F6`/`F7`/`F9`/`Space`/`Ctrl+Shift+M`), and `desktop.scroll`!\n"
             "  3) Always verify each major step with `desktop.see_screen`. If GNOME screen-sharing is declined/timed out, tell the user clearly to click **Live Desktop** (top right), enable **Allow Remote Interaction**, and click **Share**."
         )
         parts.append(

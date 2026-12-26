@@ -131,6 +131,7 @@ _SAFE_TOOLS = {
     "desktop.scroll",
     "desktop.wait",
     "music.create_midi",
+    "music.open_in_daw",
     "video.extract_transcript",
     "video.save_report",
     "computer.open_url",

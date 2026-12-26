@@ -161,7 +161,7 @@ async def serve_stdio() -> None:
     register_research_tools(tools)
     register_computer_tools(tools, computer, workspace_getter=lambda: active_workspace)
     register_data_tools(tools, computer=computer, workspace_getter=lambda: active_workspace, repo_root=config.repo_root)
-    register_music_tools(tools, workspace_getter=lambda: active_workspace)
+    register_music_tools(tools, workspace_getter=lambda: active_workspace, emit_overlay=emit)
 
     reader = asyncio.StreamReader(limit=16 * 1024 * 1024)
     protocol = asyncio.StreamReaderProtocol(reader)

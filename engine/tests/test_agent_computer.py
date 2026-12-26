@@ -196,9 +196,11 @@ class TestAgentComputerAndVoice(unittest.TestCase):
 
         engine = LocalVoiceEngine()
         captured_mimes: list[str] = []
+        captured_prompts: list[str] = []
 
         def fake_speech(req, timeout=25.0):  # noqa: ANN001
             payload = json.loads(req.data.decode("utf-8"))
+            captured_prompts.append(payload["contents"][0]["parts"][0]["text"])
             captured_mimes.append(payload["contents"][0]["parts"][1]["inlineData"]["mimeType"])
             return _FakeResp("Hello Openskill")
 
@@ -215,6 +217,8 @@ class TestAgentComputerAndVoice(unittest.TestCase):
         self.assertEqual(res["text"], "Hello Openskill")
         self.assertFalse(res["silent"])
         self.assertEqual(captured_mimes, ["audio/webm"])
+        self.assertIn("ONLY English", captured_prompts[0])
+        self.assertIn("Hindi", captured_prompts[0])
 
         with patch("urllib.request.urlopen", side_effect=lambda req, timeout=25.0: _FakeResp("SILENT")):
             silent_res = asyncio.run(

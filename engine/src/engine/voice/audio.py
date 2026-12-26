@@ -131,7 +131,7 @@ class LocalVoiceEngine:
 
         def _run() -> str:
             model = WhisperModel("base", device="cpu", compute_type="int8")
-            segments, _ = model.transcribe(str(audio_path))
+            segments, _ = model.transcribe(str(audio_path), language="en")
             return " ".join(seg.text.strip() for seg in segments).strip()
 
         text = await asyncio.to_thread(_run)
@@ -221,9 +221,10 @@ class LocalVoiceEngine:
 
         if key.startswith(("AIza", "AQ.")):
             prompt = (
-                "Transcribe the spoken words in this audio accurately and verbatim in plain text. "
-                "Return ONLY the transcript with natural punctuation. "
-                "If there is no speech or only silence/background noise, return exactly: SILENT"
+                "Transcribe ONLY English speech spoken by the user accurately and verbatim in plain English text. "
+                "Completely ignore Hindi or any other non-English language, background voices, TV, or music. "
+                "Return ONLY the English words with natural punctuation. "
+                "If there is no English speech (only silence, noise, or non-English audio), return exactly: SILENT"
             )
 
             def _try_gemini(model_name: str) -> str:
