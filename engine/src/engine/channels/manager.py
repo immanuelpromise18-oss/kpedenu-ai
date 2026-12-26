@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Any, Callable, Awaitable
 
 from engine.channels.config import ChannelConfigStore
-from engine.channels.router import ChannelRouter, DraftApproveFn, RunTurnFn
-from engine.channels.telegram import TelegramGateway
+from engine.channels.router import ChannelRouter, DraftApproveFn, RunTurnFn, ScreenshotFn
+from engine.channels.telegram import TelegramGateway, TranscribeFn
 from engine.channels.whatsapp import WhatsAppGateway
 from engine.factory import AgentFactory
 from engine.scheduler import JobScheduler
@@ -23,6 +23,9 @@ class ChannelManager:
         cancel_fn: Callable[[], None],
         draft_approve_fn: DraftApproveFn | None = None,
         on_state_change: Callable[[], Awaitable[None]] | None = None,
+        uploads_dir: Path | None = None,
+        transcribe_fn: TranscribeFn | None = None,
+        screenshot_fn: ScreenshotFn | None = None,
     ) -> None:
         self.store = ChannelConfigStore(config_path)
         self.router = ChannelRouter(
@@ -33,8 +36,9 @@ class ChannelManager:
             cancel_fn,
             draft_approve_fn=draft_approve_fn,
             on_state_change=on_state_change,
+            screenshot_fn=screenshot_fn,
         )
-        self.telegram = TelegramGateway(self.router)
+        self.telegram = TelegramGateway(self.router, uploads_dir=uploads_dir, transcribe_fn=transcribe_fn)
         self.whatsapp = WhatsAppGateway(self.router)
 
     def get_public_state(self) -> dict[str, Any]:

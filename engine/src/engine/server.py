@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
 import sys
@@ -78,7 +79,12 @@ async def serve_stdio() -> None:
     factory = AgentFactory(config.agents_dir, config.skills_dir)
     voice_engine = LocalVoiceEngine()
     tools = ToolRegistry()
+    last_computer_frame: dict[str, str] = {"data_url": "", "title": ""}
+
     async def emit(ev: Event) -> None:
+        if ev.type == "computer.frame" and isinstance(ev.payload.get("image"), str):
+            last_computer_frame["data_url"] = ev.payload["image"]
+            last_computer_frame["title"] = str(ev.payload.get("title") or ev.payload.get("url") or "Agent Computer")
         sys.stdout.write(ev.to_json_line() + "\n")
         sys.stdout.flush()
 
@@ -255,6 +261,31 @@ async def serve_stdio() -> None:
         finally:
             active_chat_turns = max(0, active_chat_turns - 1)
 
+    async def _channel_transcribe(b64: str, mime: str) -> dict[str, Any]:
+        api_key = os.environ.get("OMNIROUTE_API_KEY", "").strip()
+        return await voice_engine.transcribe_human_audio(b64, mime, api_key)
+
+    async def _channel_screenshot() -> tuple[bytes, str] | None:
+        def _decode_data_url(durl: str) -> bytes | None:
+            if not durl or "," not in durl:
+                return None
+            try:
+                return base64.b64decode(durl.split(",", 1)[1])
+            except Exception:  # noqa: BLE001
+                return None
+
+        if wayland_client.is_connected:
+            shot = await wayland_client.capture_screen()
+            if shot.get("ok") and shot.get("data_url"):
+                raw = _decode_data_url(str(shot["data_url"]))
+                if raw:
+                    return raw, "Live Laptop Desktop"
+        if last_computer_frame["data_url"]:
+            raw = _decode_data_url(last_computer_frame["data_url"])
+            if raw:
+                return raw, last_computer_frame["title"] or "Agent Computer"
+        return None
+
     channel_manager = ChannelManager(
         config_path=config.db_path.parent / "channels.json",
         factory=factory,
@@ -263,6 +294,9 @@ async def serve_stdio() -> None:
         cancel_fn=loop.cancel,
         draft_approve_fn=_approve_draft_async,
         on_state_change=_emit_duet_state,
+        uploads_dir=config.repo_root / ".agent_computer" / "uploads",
+        transcribe_fn=_channel_transcribe,
+        screenshot_fn=_channel_screenshot,
     )
     register_channel_tools(tools, channel_manager, emit=emit, emit_state=_emit_duet_state)
 

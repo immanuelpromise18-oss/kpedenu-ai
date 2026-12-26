@@ -370,3 +370,93 @@ def test_channel_tools_and_prompt_awareness(tmp_path: Path) -> None:
     finally:
         sched.close()
         mem.close()
+
+
+def test_telegram_inline_buttons_voice_upload_and_screen(tmp_path: Path) -> None:
+    mem, sched, store, router, turns, _ = _make_router(tmp_path)
+    api_calls: list[tuple[str, dict]] = []
+    photos_sent: list[tuple[str, bytes, str, str]] = []
+    uploads_dir = tmp_path / "uploads"
+
+    async def fake_screenshot() -> tuple[bytes, str]:
+        return b"\x89PNGFAKEIMAGE", "Live Laptop Desktop"
+
+    async def fake_transcribe(b64: str, mime: str) -> dict:
+        assert b64 and mime == "audio/ogg"
+        return {"ok": True, "text": "Build my daily plan"}
+
+    def fake_api(_token: str, method: str, payload: dict) -> dict:
+        api_calls.append((method, payload))
+        if method == "getMe":
+            return {"ok": True, "result": {"username": "openskill_pro_bot"}}
+        return {"ok": True, "result": {}}
+
+    def fake_download(_token: str, file_id: str) -> tuple[bytes, str]:
+        if file_id == "voice_1":
+            return b"FAKEOGG", "voice.ogg"
+        if file_id == "doc_1":
+            return b"col1,col2\n1,2\n", "sales.csv"
+        return b"FAKEJPG", "photo.jpg"
+
+    def fake_send_photo(_token: str, chat_id: str, photo_bytes: bytes, caption: str, filename: str) -> dict:
+        photos_sent.append((chat_id, photo_bytes, caption, filename))
+        return {"ok": True}
+
+    async def _run() -> None:
+        router.screenshot_fn = fake_screenshot
+        code = store.get("telegram")["pairing_code"]
+        store.pair_peer("telegram", "888", code)
+        gw = TelegramGateway(
+            router,
+            api_call=fake_api,
+            uploads_dir=uploads_dir,
+            transcribe_fn=fake_transcribe,
+            file_download_fn=fake_download,
+            photo_upload_fn=fake_send_photo,
+        )
+        res = await gw.start("tok_123")
+        assert res["ok"] is True
+
+        # 1. Clickable Allow/Deny inline buttons + callback_query resolution
+        _send, _send_photo, _send_buttons = gw._make_senders("888")
+        cb = router.make_remote_approval_cb("telegram", "888", _send, send_buttons_fn=_send_buttons)
+        med_v = PolicyVerdict(RiskLevel.MEDIUM, True, True, "write", "x.md", "Save file", "Save x.md")
+        task = asyncio.create_task(cb("fs.write", {"path": "x.md"}, med_v))
+        await asyncio.sleep(0.05)
+        btn_call = [p for m, p in api_calls if m == "sendMessage" and "reply_markup" in p][-1]
+        approve_data = btn_call["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
+        assert approve_data.startswith("approve:")
+        await gw._handle_callback_query(
+            {"id": "cbq1", "data": approve_data, "message": {"chat": {"id": 888}}}
+        )
+        assert await task == ApprovalDecision.ALLOW
+        assert any(m == "answerCallbackQuery" and p.get("callback_query_id") == "cbq1" for m, p in api_calls)
+
+        # 2. Voice note transcription -> routes to agent
+        await gw._handle_media_message("888", {"voice": {"file_id": "voice_1", "mime_type": "audio/ogg"}})
+        assert any(t[2] == "Build my daily plan" for t in turns)
+
+        # 3. Document upload with path-traversal filename safely sanitized inside uploads_dir
+        await gw._handle_media_message(
+            "888",
+            {"document": {"file_id": "doc_1", "file_name": "../../etc/sales.csv"}, "caption": "Analyze this"},
+        )
+        saved_files = list(uploads_dir.iterdir())
+        assert len(saved_files) == 1
+        assert saved_files[0].parent == uploads_dir.resolve()
+        assert saved_files[0].name == "sales.csv"
+        assert any("Uploaded File from Telegram" in t[2] for t in turns)
+
+        # 4. /screen sends live photo
+        await router.handle_incoming("telegram", "888", "/screen", _send, send_photo_fn=_send_photo, send_buttons_fn=_send_buttons)
+        assert len(photos_sent) == 1
+        assert photos_sent[0][0] == "888"
+        assert photos_sent[0][1] == b"\x89PNGFAKEIMAGE"
+        assert photos_sent[0][3] == "screen.png"
+        await gw.stop()
+
+    try:
+        asyncio.run(_run())
+    finally:
+        sched.close()
+        mem.close()

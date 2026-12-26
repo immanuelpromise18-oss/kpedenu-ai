@@ -1,4 +1,4 @@
-"""Shared Hermes-style phone command router with pairing codes & remote approval gating."""
+"""Shared Hermes-style phone command router with pairing codes, inline buttons & remote approval gating."""
 
 from __future__ import annotations
 
@@ -12,9 +12,12 @@ from engine.safety import ApprovalDecision, PolicyVerdict, RiskLevel
 from engine.scheduler import JobScheduler
 
 SendFn = Callable[[str], Awaitable[None]]
+SendPhotoFn = Callable[[bytes, str], Awaitable[None]]
+SendButtonsFn = Callable[[str, list[list[dict[str, str]]]], Awaitable[None]]
 ApprovalCallback = Callable[[str, dict[str, Any], PolicyVerdict], Awaitable[ApprovalDecision]]
 RunTurnFn = Callable[[str, str, str, str, ApprovalCallback], Awaitable[str]]
 DraftApproveFn = Callable[[str], Awaitable[str]]
+ScreenshotFn = Callable[[], Awaitable[tuple[bytes, str] | None]]
 
 
 def chunk_message(text: str, limit: int = 3800) -> list[str]:
@@ -49,6 +52,7 @@ class ChannelRouter:
         cancel_fn: Callable[[], None],
         draft_approve_fn: DraftApproveFn | None = None,
         on_state_change: Callable[[], Awaitable[None]] | None = None,
+        screenshot_fn: ScreenshotFn | None = None,
     ) -> None:
         self.config_store = config_store
         self.factory = factory
@@ -57,6 +61,7 @@ class ChannelRouter:
         self.cancel_fn = cancel_fn
         self.draft_approve_fn = draft_approve_fn
         self.on_state_change = on_state_change
+        self.screenshot_fn = screenshot_fn
         # Pending remote approvals keyed by (channel, peer_id, code)
         self._pending_approvals: dict[tuple[str, str, str], asyncio.Future[ApprovalDecision]] = {}
 
@@ -67,7 +72,13 @@ class ChannelRouter:
             except Exception:  # noqa: BLE001
                 pass
 
-    def make_remote_approval_cb(self, channel: str, peer_id: str, send_fn: SendFn) -> ApprovalCallback:
+    def make_remote_approval_cb(
+        self,
+        channel: str,
+        peer_id: str,
+        send_fn: SendFn,
+        send_buttons_fn: SendButtonsFn | None = None,
+    ) -> ApprovalCallback:
         async def _request_remote(tool: str, _args: dict[str, Any], verdict: PolicyVerdict) -> ApprovalDecision:
             # HARD SAFETY INVARIANT: payments & high-risk non-voice actions NEVER approve remotely
             if verdict.risk == RiskLevel.BLOCKED or not verdict.allow_voice_approval:
@@ -81,11 +92,20 @@ class ChannelRouter:
             key = (channel, str(peer_id), code)
             fut: asyncio.Future[ApprovalDecision] = asyncio.get_running_loop().create_future()
             self._pending_approvals[key] = fut
-            await send_fn(
+            prompt = (
                 f"Permission needed: {verdict.human_title or tool}\n"
-                f"{verdict.human_message or verdict.reason}\n\n"
-                f"Reply YES {code} to allow or NO {code} to deny (expires in 45s)."
+                f"{verdict.human_message or verdict.reason}"
             )
+            if send_buttons_fn is not None:
+                buttons = [
+                    [
+                        {"text": "Allow", "callback_data": f"approve:{code}"},
+                        {"text": "Deny", "callback_data": f"deny:{code}"},
+                    ]
+                ]
+                await send_buttons_fn(f"{prompt}\n\n(Tap a button or reply YES {code} / NO {code} within 45s)", buttons)
+            else:
+                await send_fn(f"{prompt}\n\nReply YES {code} to allow or NO {code} to deny (expires in 45s).")
             try:
                 return await asyncio.wait_for(fut, timeout=45.0)
             except asyncio.TimeoutError:
@@ -95,6 +115,23 @@ class ChannelRouter:
                 self._pending_approvals.pop(key, None)
 
         return _request_remote
+
+    def handle_approval_callback(self, channel: str, peer_id: str, callback_data: str) -> str:
+        raw = str(callback_data or "").strip()
+        if ":" not in raw:
+            return "Invalid action."
+        action, code = raw.split(":", 1)
+        action = action.strip().lower()
+        code = code.strip()
+        if action not in ("approve", "deny") or not code.isdigit():
+            return "Invalid action."
+        key = (channel, str(peer_id), code)
+        fut = self._pending_approvals.get(key)
+        if fut is None or fut.done():
+            return "Expired or already handled."
+        decision = ApprovalDecision.ALLOW if action == "approve" else ApprovalDecision.DENY
+        fut.set_result(decision)
+        return "Approved." if decision == ApprovalDecision.ALLOW else "Denied."
 
     async def _handle_approval_reply(self, channel: str, peer_id: str, text: str) -> str | None:
         parts = text.strip().split()
@@ -111,7 +148,16 @@ class ChannelRouter:
         fut.set_result(decision)
         return f"Approved ({code})." if decision == ApprovalDecision.ALLOW else f"Denied ({code})."
 
-    async def handle_incoming(self, channel: str, peer_id: str, text: str, send_fn: SendFn) -> str:
+    async def handle_incoming(
+        self,
+        channel: str,
+        peer_id: str,
+        text: str,
+        send_fn: SendFn,
+        *,
+        send_photo_fn: SendPhotoFn | None = None,
+        send_buttons_fn: SendButtonsFn | None = None,
+    ) -> str:
         pid = str(peer_id or "").strip()
         body = str(text or "").strip()
         if not pid or not body:
@@ -124,7 +170,7 @@ class ChannelRouter:
                 if self.config_store.pair_peer(channel, pid, code):
                     reply = (
                         "Paired with Openskill Agent!\n"
-                        "You can now message any of your 28 specialists directly.\n"
+                        "You can now chat, send voice notes, photos, files, or /screen.\n"
                         "Send /help for commands."
                     )
                     await send_fn(reply)
@@ -155,11 +201,26 @@ class ChannelRouter:
                 "/drafts — list pending drafts awaiting approval\n"
                 "/approve <id> — approve & save a draft\n"
                 "/discard <id> — discard a draft\n"
+                "/screen — snap & send a live screenshot\n"
                 "/stop — emergency stop active task\n"
-                "Or send any plain message to chat!"
+                "Also supports voice notes, photos, files & clickable Allow/Deny buttons!"
             )
             await send_fn(reply)
             return reply
+
+        if low == "/screen":
+            if self.screenshot_fn is None or send_photo_fn is None:
+                reply = "Live screenshot is not available on this channel right now."
+                await send_fn(reply)
+                return reply
+            shot = await self.screenshot_fn()
+            if not shot:
+                reply = "No active desktop or Agent Computer screen yet. Click 'Live Desktop' or open a page on your laptop first."
+                await send_fn(reply)
+                return reply
+            img_bytes, caption = shot
+            await send_photo_fn(img_bytes, caption)
+            return f"Sent screenshot: {caption}"
 
         if low == "/agents":
             agents = self.factory.list_agents()
@@ -236,7 +297,7 @@ class ChannelRouter:
 
         # 4. Normal message -> route to active specialist
         active_agent = str(self.config_store.get(channel).get("active_agent_id") or "default")
-        approval_cb = self.make_remote_approval_cb(channel, pid, send_fn)
+        approval_cb = self.make_remote_approval_cb(channel, pid, send_fn, send_buttons_fn=send_buttons_fn)
         try:
             answer = await self.run_turn_fn(channel, pid, active_agent, body, approval_cb)
         except Exception as exc:  # noqa: BLE001
