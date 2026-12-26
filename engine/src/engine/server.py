@@ -55,6 +55,7 @@ from engine.skills import SkillRegistry
 from engine.tools import ToolRegistry, register_builtin_tools
 from engine.tools.computer_tools import register_computer_tools
 from engine.tools.hands_and_factory import register_hands_and_factory_tools
+from engine.tools.research_tools import register_research_tools
 from engine.tools.video_learner import register_video_learner_tools
 from engine.tools.voice_and_scheduler import register_voice_and_scheduler_tools
 from engine.voice import LocalVoiceEngine, clean_for_speech
@@ -124,6 +125,7 @@ async def serve_stdio() -> None:
     register_hands_and_factory_tools(tools, factory, skills, emit_overlay=emit, delegate_fn=delegate_to_specialist)
     register_voice_and_scheduler_tools(tools, scheduler)
     register_video_learner_tools(tools, config.workspace_dir, memory)
+    register_research_tools(tools)
     register_computer_tools(tools, computer)
 
     reader = asyncio.StreamReader()

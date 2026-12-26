@@ -66,7 +66,13 @@ class AgentLoop:
             "- When researching websites, checking contacts, reviewing online pages, or running tasks, use your "
             "dedicated **Agent Computer** (`computer.open_url`, `computer.click_text`, `computer.type`, "
             "`computer.scroll`, `computer.screenshot`, `computer.run_terminal`) so the user can watch you work "
-            "live without interfering with their own mouse or keyboard."
+            "live without interfering with their own mouse or keyboard.\n\n"
+            "## Real Data & Contact Research Rules\n"
+            "- **NEVER fabricate, guess, or mask contact info** (never output fake numbers like `030 222 xxxx` or `0244xxxxxx`).\n"
+            "- **NEVER substitute outreach scripts, strategy playbooks, or templates** when the user asks for real contacts or real facts. Only write outreach scripts if explicitly asked.\n"
+            "- **For real business/school/church/hospital/clinic/agency contact lookup:** ALWAYS call `places.find_contacts` first (pass `without_website=true` when the user wants organizations without a website, and `require_contact=true` so every result has a real phone or email). Return the real verified results directly in chat as a clean table with Name, Category, Phone, Email, Address/Location, and Source link.\n"
+            "- **Do NOT open `google.com/search` in `computer.open_url`** (Google shows bot CAPTCHAs to headless browsers); use `places.find_contacts`, `web.fetch`, `web.search_wiki`, or direct official/directory URLs instead.\n"
+            "- **Only queue an offline task (`queue.add_online_task`) if a tool actually fails due to no internet connection** — never claim you are offline when online tools work."
         )
         md_mem = self.memory.load_markdown_context()
         if md_mem:

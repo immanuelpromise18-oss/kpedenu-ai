@@ -7,11 +7,13 @@ description: Ethically research publicly listed business contact info (websites,
 When the user wants to find real prospective clients, local/online businesses, churches, creators, or B2B customers and gather their publicly listed contact information.
 
 ## Steps
-1. Clarify the niche, location/region, and ideal client profile.
-2. Search public business listings, official company websites, Contact/About pages, and public social bios using `browser.extract` / web search.
-3. Extract ONLY **publicly listed business contact info**: Business Name, Website, Public Email / Phone / Contact Page URL, Social Handles, and a specific 1-line personalization note.
-4. Save the clean lead table to `docs/leads/<niche>-leads.md` (and/or CSV) via `fs.write`.
-5. Draft personalized, helpful outreach messages — **never send automatically; always require Sentinel user approval before sending.**
+1. Call `places.find_contacts` first with the requested `location`, `categories` (e.g., `["school", "church", "hospital", "clinic", "agency"]`), `without_website=true` (when targeting places without a website), and `require_contact=true`.
+2. When checking specific official websites or public directories, use `web.fetch` (or `browser.extract`, which falls back to direct HTTP) to extract publicly listed emails, phones, and contact links. Do NOT open `google.com/search` in headless Chromium (it triggers bot CAPTCHAs).
+3. Return ONLY **real, verified, publicly listed contact info** directly in chat as a clean Markdown table: Name, Category, Phone, Email, Address/Location, and Source URL.
+4. Optionally save the verified lead table to `docs/leads/<niche>-leads.md` via `fs.write` when requested or when there are many rows.
+5. **Only** draft outreach messages if the user asks for scripts/messages — never substitute scripts for requested real contacts, and never send automatically without Sentinel approval.
 
 ## Pitfalls
+- NEVER fabricate, guess, or mask contact numbers (never output `030 222 xxxx`, `0244xxxxxx`, or placeholder entries).
+- NEVER claim you are offline or queue an online task unless a live tool call actually fails with a network error.
 - Strictly collect publicly listed business contact info only; never bypass logins, paywalls, or CAPTCHAs, and never send unsolicited mass spam.

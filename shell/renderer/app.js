@@ -526,7 +526,13 @@ window.myagent.onEvent((ev) => {
   } else if (ev.type === "tool.call") {
     const isTermTool = p.tool === "computer.run_terminal" || p.tool === "shell.run";
     const showRaw = Boolean(debugToolsToggle && debugToolsToggle.checked);
-    const label = !showRaw && isTermTool ? "Working on task..." : `Running ${p.tool || "action"}...`;
+    let label = `Running ${p.tool || "action"}...`;
+    if (!showRaw) {
+      if (p.tool === "places.find_contacts") label = "Searching real public directory listings...";
+      else if (p.tool === "web.fetch") label = "Reading web page...";
+      else if (p.tool === "web.search_wiki") label = "Searching public knowledge base...";
+      else if (isTermTool) label = "Working on task...";
+    }
     brainStatus.textContent = label;
     setLiveStatus(label);
     if (showRaw) {

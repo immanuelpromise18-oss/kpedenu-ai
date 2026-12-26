@@ -130,6 +130,9 @@ _SAFE_TOOLS = {
     "computer.scroll",
     "computer.screenshot",
     "computer.list_uploads",
+    "places.find_contacts",
+    "web.fetch",
+    "web.search_wiki",
 }
 
 
