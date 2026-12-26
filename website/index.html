@@ -121,16 +121,16 @@
           <!-- Tab 2: 28 Specialists -->
           <div class="preview-pane" id="pane-specialists">
             <div class="mini-spec-grid">
-              <div class="mini-spec"><strong>Team Lead</strong><span>Decomposes goals &amp; delegates</span></div>
-              <div class="mini-spec"><strong>Contact Researcher</strong><span>Verified public listings only</span></div>
-              <div class="mini-spec"><strong>Data Analyst</strong><span>CSV/Excel stats &amp; HTML charts</span></div>
-              <div class="mini-spec"><strong>Music Producer</strong><span>Real DAW MIDI arrangements</span></div>
-              <div class="mini-spec"><strong>Cybersecurity Expert</strong><span>Audits leaks &amp; hardening</span></div>
-              <div class="mini-spec"><strong>Legal Counsel</strong><span>Flags risky contract clauses</span></div>
-              <div class="mini-spec"><strong>Sourcing Expert</strong><span>MOQ, OEM &amp; supplier vetting</span></div>
-              <div class="mini-spec"><strong>Deal Negotiator</strong><span>3-round counteroffer ladders</span></div>
+              <button type="button" class="mini-spec" data-spec-id="team-lead"><strong>Team Lead</strong><span>Decomposes goals &amp; delegates</span></button>
+              <button type="button" class="mini-spec" data-spec-id="contact-researcher"><strong>Contact Researcher</strong><span>Verified public listings only</span></button>
+              <button type="button" class="mini-spec" data-spec-id="data-analyst"><strong>Data Analyst</strong><span>CSV/Excel stats &amp; HTML charts</span></button>
+              <button type="button" class="mini-spec" data-spec-id="music-producer"><strong>Music Producer</strong><span>Real DAW MIDI arrangements</span></button>
+              <button type="button" class="mini-spec" data-spec-id="security-expert"><strong>Cybersecurity Expert</strong><span>Audits leaks &amp; hardening</span></button>
+              <button type="button" class="mini-spec" data-spec-id="legal-counsel"><strong>Legal Counsel</strong><span>Flags risky contract clauses</span></button>
+              <button type="button" class="mini-spec" data-spec-id="sourcing-expert"><strong>Sourcing Expert</strong><span>MOQ, OEM &amp; supplier vetting</span></button>
+              <button type="button" class="mini-spec" data-spec-id="deal-negotiator"><strong>Deal Negotiator</strong><span>3-round counteroffer ladders</span></button>
             </div>
-            <div class="mini-footer-note">28 coordinated specialists · 29 plug-in <code>SKILL.md</code> playbooks</div>
+            <div class="mini-footer-note">Click any specialist above to jump to its prompt · 28 specialists · 29 <code>SKILL.md</code> playbooks</div>
           </div>
 
           <!-- Tab 3: Phone Remote -->
@@ -147,10 +147,10 @@
                 <div class="tg-title">Approval Request · Draft #014</div>
                 <p>Send WhatsApp intro message to verified school lead?</p>
                 <div class="tg-buttons">
-                  <span class="tg-btn allow">Allow</span>
-                  <span class="tg-btn deny">Deny</span>
+                  <button type="button" class="tg-btn allow" id="previewAllowBtn">Allow</button>
+                  <button type="button" class="tg-btn deny" id="previewDenyBtn">Deny</button>
                 </div>
-                <small>Payments &amp; destructive commands remain permanently locked.</small>
+                <div id="phoneApprovalStatus" class="preview-feedback" aria-live="polite">Payments &amp; destructive commands remain permanently locked.</div>
               </div>
             </div>
           </div>
@@ -159,19 +159,20 @@
           <div class="preview-pane" id="pane-duet">
             <div class="duet-grid">
               <div class="duet-col">
-                <div class="duet-head">Live Goal Checklist</div>
+                <div class="duet-head">Live Goal Checklist (click to toggle)</div>
                 <ul class="check-list">
-                  <li class="done">Verify 28 specialist playbooks</li>
-                  <li class="done">Run engine &amp; updater tests</li>
-                  <li class="doing">Build Android APK &amp; Desktop bundles</li>
-                  <li>Publish release notes</li>
+                  <li class="done"><button type="button" class="check-btn">Verify 28 specialist playbooks</button></li>
+                  <li class="done"><button type="button" class="check-btn">Run engine &amp; updater tests</button></li>
+                  <li class="doing"><button type="button" class="check-btn">Build Android APK &amp; Desktop bundles</button></li>
+                  <li><button type="button" class="check-btn">Publish release notes</button></li>
                 </ul>
               </div>
               <div class="duet-col">
                 <div class="duet-head">Drafts Inbox (Draft-First)</div>
-                <div class="draft-item"><strong>WhatsApp · School Demo</strong><span>Awaiting review</span></div>
-                <div class="draft-item"><strong>Supplier RFQ · MOQ 500</strong><span>Awaiting review</span></div>
-                <div class="draft-item"><strong>Daily Briefing · 08:00</strong><span>Scheduled</span></div>
+                <button type="button" class="draft-item" data-draft="WhatsApp · School Demo"><strong>WhatsApp · School Demo</strong><span>Awaiting review</span></button>
+                <button type="button" class="draft-item" data-draft="Supplier RFQ · MOQ 500"><strong>Supplier RFQ · MOQ 500</strong><span>Awaiting review</span></button>
+                <button type="button" class="draft-item" data-draft="Daily Briefing · 08:00"><strong>Daily Briefing · 08:00</strong><span>Scheduled</span></button>
+                <div id="duetPreviewStatus" class="preview-feedback" aria-live="polite">Click any checklist item or draft to test live state updates.</div>
               </div>
             </div>
           </div>
@@ -348,28 +349,40 @@
 
       <div class="download-grid">
         <article class="dl-card" data-os="windows">
-          <div class="dl-os">Windows</div>
+          <div class="dl-header-row">
+            <div class="dl-os">Windows</div>
+            <span class="dl-live-badge hidden" data-badge-os="windows">Direct Download Ready</span>
+          </div>
           <div class="dl-format">NSIS Installer (.exe)</div>
           <p>Windows 10/11 (x64) with Embedded Brain &amp; Agent Computer support.</p>
-          <a href="https://github.com/immanuelpromise18-oss/openskill-agent/releases/tag/v1.0.2" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block">Download .exe</a>
+          <a href="https://github.com/immanuelpromise18-oss/openskill-agent/releases" data-download-os="windows" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block">Download .exe</a>
         </article>
         <article class="dl-card" data-os="mac">
-          <div class="dl-os">macOS</div>
+          <div class="dl-header-row">
+            <div class="dl-os">macOS</div>
+            <span class="dl-live-badge hidden" data-badge-os="mac">Direct Download Ready</span>
+          </div>
           <div class="dl-format">Disk Image (.dmg)</div>
           <p>Apple Silicon &amp; Intel Macs with native notifications &amp; voice mode.</p>
-          <a href="https://github.com/immanuelpromise18-oss/openskill-agent/releases/tag/v1.0.2" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block">Download .dmg</a>
+          <a href="https://github.com/immanuelpromise18-oss/openskill-agent/releases" data-download-os="mac" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block">Download .dmg</a>
         </article>
         <article class="dl-card" data-os="linux">
-          <div class="dl-os">Linux</div>
+          <div class="dl-header-row">
+            <div class="dl-os">Linux</div>
+            <span class="dl-live-badge hidden" data-badge-os="linux">Direct Download Ready</span>
+          </div>
           <div class="dl-format">AppImage &amp; .deb</div>
           <p>Kali, Ubuntu, Debian &amp; Fedora with Wayland/X11 desktop control.</p>
-          <a href="https://github.com/immanuelpromise18-oss/openskill-agent/releases/tag/v1.0.2" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block">Download AppImage</a>
+          <a href="https://github.com/immanuelpromise18-oss/openskill-agent/releases" data-download-os="linux" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block">Download AppImage</a>
         </article>
         <article class="dl-card" data-os="android">
-          <div class="dl-os">Android</div>
+          <div class="dl-header-row">
+            <div class="dl-os">Android</div>
+            <span class="dl-live-badge hidden" data-badge-os="android">Direct Download Ready</span>
+          </div>
           <div class="dl-format">APK &amp; Offline Wi-Fi PWA</div>
           <p>Standalone API mode or Laptop Companion mode with all 28 specialists.</p>
-          <a href="https://github.com/immanuelpromise18-oss/openskill-agent/releases/tag/v1.0.2" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block">Download .apk</a>
+          <a href="https://github.com/immanuelpromise18-oss/openskill-agent/releases" data-download-os="android" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block">Download .apk</a>
         </article>
       </div>
 
@@ -455,6 +468,35 @@
       <p class="footer-copy">Offline-first AI studio built for privacy, speed, and real-world output.</p>
     </div>
   </footer>
+
+  <!-- Interactive Per-OS Download & Quick-Install Modal -->
+  <div id="downloadModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="downloadModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow" id="downloadModalOsLabel">Openskill Agent v1.0.2</span>
+          <h3 id="downloadModalTitle">Quick Install</h3>
+        </div>
+        <button type="button" id="downloadModalClose" class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-notice">
+        Prebuilt installers publish automatically on GitHub Releases after running <code>git push -u origin main --tags</code>. Use the ready command below right now:
+      </div>
+      <div class="modal-block">
+        <span class="modal-label" id="downloadModalCmdLabel">Run / Build Command</span>
+        <div class="code-copy-row">
+          <code id="downloadModalCmd"></code>
+          <button type="button" class="copy-btn" id="downloadModalCopyBtn">Copy</button>
+        </div>
+      </div>
+      <p class="modal-note" id="downloadModalNote"></p>
+      <div class="modal-footer">
+        <a href="https://github.com/immanuelpromise18-oss/openskill-agent" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Open GitHub Repo</a>
+        <a href="https://github.com/immanuelpromise18-oss/openskill-agent/releases" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Check Releases</a>
+        <button type="button" id="downloadModalDoneBtn" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>

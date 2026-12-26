@@ -116,6 +116,8 @@ class TestCustomModelPipelineAndWebsite(unittest.TestCase):
         self.assertIn("styles.css", html)
         self.assertIn("app.js", html)
         self.assertIn("assets/logo.svg", html)
+        self.assertNotIn("/releases/tag/v1.0.2", html)
+        self.assertIn('id="downloadModal"', html)
 
         js = (REPO_ROOT / "website" / "app.js").read_text(encoding="utf-8")
         expected_agents = sorted(

@@ -145,11 +145,31 @@ if (searchInput) searchInput.addEventListener("input", renderSpecialists);
 
 function copyText(text, btn) {
   if (!text) return;
-  navigator.clipboard?.writeText(text).then(() => {
-    const orig = btn.textContent;
+  const flash = () => {
+    if (!btn) return;
+    const orig = btn.dataset.origLabel || btn.textContent;
+    btn.dataset.origLabel = orig;
     btn.textContent = "Copied!";
     setTimeout(() => { btn.textContent = orig; }, 1400);
-  }).catch(() => {});
+  };
+  const fallbackCopy = () => {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand("copy");
+      flash();
+    } catch {}
+    document.body.removeChild(ta);
+  };
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    navigator.clipboard.writeText(text).then(flash).catch(fallbackCopy);
+  } else {
+    fallbackCopy();
+  }
 }
 
 document.querySelectorAll(".copy-btn[data-copy]").forEach((btn) => {
@@ -158,5 +178,180 @@ document.querySelectorAll(".copy-btn[data-copy]").forEach((btn) => {
 if (copyPromptBtn) {
   copyPromptBtn.addEventListener("click", () => copyText(currentPromptText, copyPromptBtn));
 }
+
+// Interactive Studio Preview: jump from mini specialist cards to full explorer
+document.querySelectorAll(".mini-spec[data-spec-id]").forEach((mini) => {
+  mini.addEventListener("click", () => {
+    const specId = mini.dataset.specId;
+    const spec = SPECIALISTS.find((s) => s.id === specId);
+    if (!spec) return;
+    activeCategory = "All";
+    if (searchInput) searchInput.value = "";
+    document.querySelectorAll(".filter-pill").forEach((p) => p.classList.toggle("active", p.dataset.cat === "All"));
+    renderSpecialists();
+    currentPromptText = spec.prompt;
+    if (promptSpecName) promptSpecName.textContent = `Sample Prompt · ${spec.name} (${spec.id})`;
+    if (promptSpecText) promptSpecText.textContent = spec.prompt;
+    if (promptPreviewBar) promptPreviewBar.classList.remove("hidden");
+    const target = document.getElementById("specialists");
+    if (target) target.scrollIntoView({ behavior: "smooth" });
+  });
+});
+
+// Interactive Studio Preview: Phone Remote Allow / Deny buttons
+const previewAllowBtn = document.getElementById("previewAllowBtn");
+const previewDenyBtn = document.getElementById("previewDenyBtn");
+const phoneApprovalStatus = document.getElementById("phoneApprovalStatus");
+if (previewAllowBtn && phoneApprovalStatus) {
+  previewAllowBtn.addEventListener("click", () => {
+    phoneApprovalStatus.textContent = "Approved — Draft #014 queued safely!";
+    phoneApprovalStatus.className = "preview-feedback ok";
+  });
+}
+if (previewDenyBtn && phoneApprovalStatus) {
+  previewDenyBtn.addEventListener("click", () => {
+    phoneApprovalStatus.textContent = "Denied — Draft #014 cancelled without sending.";
+    phoneApprovalStatus.className = "preview-feedback warn";
+  });
+}
+
+// Interactive Studio Preview: Duet Hub checklist toggle & draft click
+const duetPreviewStatus = document.getElementById("duetPreviewStatus");
+document.querySelectorAll(".check-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const li = btn.closest("li");
+    if (!li) return;
+    const nowDone = li.classList.toggle("done");
+    if (nowDone) li.classList.remove("doing");
+    if (duetPreviewStatus) {
+      duetPreviewStatus.textContent = `${nowDone ? "Completed" : "Reopened"}: ${btn.textContent}`;
+      duetPreviewStatus.className = `preview-feedback ${nowDone ? "ok" : ""}`.trim();
+    }
+  });
+});
+document.querySelectorAll(".draft-item[data-draft]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (duetPreviewStatus) {
+      duetPreviewStatus.textContent = `Opened "${btn.dataset.draft}" in Drafts Inbox — awaiting your final edit.`;
+      duetPreviewStatus.className = "preview-feedback ok";
+    }
+  });
+});
+
+// Interactive Download Modal + Live GitHub Releases Asset Detection (prevents 404s)
+const OS_GUIDES = {
+  windows: {
+    title: "Windows Install (x64)",
+    label: "PowerShell Quick Start (Run from Source)",
+    cmd: "git clone https://github.com/immanuelpromise18-oss/openskill-agent.git; npm --prefix openskill-agent/shell start",
+    note: "To build a local Windows .exe installer yourself, run: npm --prefix openskill-agent/shell run dist",
+  },
+  mac: {
+    title: "macOS Install (Apple Silicon & Intel)",
+    label: "Terminal Quick Start (Run from Source)",
+    cmd: "git clone https://github.com/immanuelpromise18-oss/openskill-agent.git && npm --prefix openskill-agent/shell start",
+    note: "To build a local .dmg installer on macOS, run: npm --prefix openskill-agent/shell run dist",
+  },
+  linux: {
+    title: "Linux Install (AppImage & .deb)",
+    label: "Terminal Quick Start (Run from Source)",
+    cmd: "git clone https://github.com/immanuelpromise18-oss/openskill-agent.git && npm --prefix openskill-agent/shell start",
+    note: "Or build a local .AppImage / .deb with: npm --prefix openskill-agent/shell run dist",
+  },
+  android: {
+    title: "Android APK & Offline Wi-Fi PWA",
+    label: "Build APK with Capacitor (or pair via QR in Desktop Duet Hub)",
+    cmd: "npm --prefix openskill-agent/mobile install && npx --prefix openskill-agent/mobile cap sync android",
+    note: "Tip: Open Desktop Duet Hub -> Phone (TG / WA) and scan the Offline Wi-Fi QR to install the Android PWA immediately with zero build steps.",
+  },
+};
+
+const downloadModal = document.getElementById("downloadModal");
+const downloadModalTitle = document.getElementById("downloadModalTitle");
+const downloadModalOsLabel = document.getElementById("downloadModalOsLabel");
+const downloadModalCmdLabel = document.getElementById("downloadModalCmdLabel");
+const downloadModalCmd = document.getElementById("downloadModalCmd");
+const downloadModalNote = document.getElementById("downloadModalNote");
+const downloadModalCopyBtn = document.getElementById("downloadModalCopyBtn");
+const downloadModalClose = document.getElementById("downloadModalClose");
+const downloadModalDoneBtn = document.getElementById("downloadModalDoneBtn");
+
+const liveAssetUrls = {};
+let modalCmdText = "";
+
+function openDownloadModal(osKey) {
+  const guide = OS_GUIDES[osKey] || OS_GUIDES.linux;
+  modalCmdText = guide.cmd;
+  if (downloadModalOsLabel) downloadModalOsLabel.textContent = "Openskill Agent v1.0.2 · Release Pending Push";
+  if (downloadModalTitle) downloadModalTitle.textContent = guide.title;
+  if (downloadModalCmdLabel) downloadModalCmdLabel.textContent = guide.label;
+  if (downloadModalCmd) downloadModalCmd.textContent = guide.cmd;
+  if (downloadModalNote) downloadModalNote.textContent = guide.note;
+  if (downloadModal) downloadModal.classList.remove("hidden");
+}
+
+function closeDownloadModal() {
+  if (downloadModal) downloadModal.classList.add("hidden");
+}
+
+if (downloadModalCopyBtn) {
+  downloadModalCopyBtn.addEventListener("click", () => copyText(modalCmdText, downloadModalCopyBtn));
+}
+if (downloadModalClose) downloadModalClose.addEventListener("click", closeDownloadModal);
+if (downloadModalDoneBtn) downloadModalDoneBtn.addEventListener("click", closeDownloadModal);
+if (downloadModal) {
+  downloadModal.addEventListener("click", (e) => {
+    if (e.target === downloadModal) closeDownloadModal();
+  });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && downloadModal && !downloadModal.classList.contains("hidden")) {
+    closeDownloadModal();
+  }
+});
+
+document.querySelectorAll("a[data-download-os]").forEach((btn) => {
+  btn.addEventListener("click", (e) => {
+    const osKey = btn.dataset.downloadOs;
+    if (liveAssetUrls[osKey]) {
+      return; // Real published GitHub Release asset exists; let native download happen
+    }
+    e.preventDefault();
+    openDownloadModal(osKey);
+  });
+});
+
+function matchAssetUrl(assets, osKey) {
+  if (!Array.isArray(assets)) return "";
+  const suffixes = {
+    windows: [".exe", ".msi"],
+    mac: [".dmg", ".zip"],
+    linux: [".appimage", ".deb"],
+    android: [".apk"],
+  }[osKey] || [];
+  for (const suffix of suffixes) {
+    const hit = assets.find((a) => String((a && a.name) || "").toLowerCase().endsWith(suffix) && a.browser_download_url);
+    if (hit) return hit.browser_download_url;
+  }
+  return "";
+}
+
+fetch("https://api.github.com/repos/immanuelpromise18-oss/openskill-agent/releases/latest", {
+  headers: { Accept: "application/vnd.github+json" },
+})
+  .then((res) => (res.ok ? res.json() : null))
+  .then((release) => {
+    if (!release || !Array.isArray(release.assets)) return;
+    ["windows", "mac", "linux", "android"].forEach((osKey) => {
+      const url = matchAssetUrl(release.assets, osKey);
+      if (!url) return;
+      liveAssetUrls[osKey] = url;
+      const link = document.querySelector(`a[data-download-os="${osKey}"]`);
+      const badge = document.querySelector(`.dl-live-badge[data-badge-os="${osKey}"]`);
+      if (link) link.href = url;
+      if (badge) badge.classList.remove("hidden");
+    });
+  })
+  .catch(() => {});
 
 renderSpecialists();
