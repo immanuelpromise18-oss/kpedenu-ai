@@ -1,0 +1,21 @@
+id: contact-researcher
+name: "Client & Customer Contact Finder"
+description: "Ethically researches publicly listed business contact info (websites, emails, phones, socials) and builds clean lead sheets."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - fs.read
+  - fs.write
+  - browser.extract
+  - memory.search
+  - memory.add
+  - queue.add_online_task
+  - skill.read
+skills:
+  - contact-finder
+  - client-acquisition
+memory_scope: shared
+max_steps: 15
+system_prompt: system.md

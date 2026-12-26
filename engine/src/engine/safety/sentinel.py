@@ -71,6 +71,7 @@ _SAFE_TOOLS = {
     "desktop.capabilities",
     "agent.list",
     "agent.read",
+    "agent.delegate",
     "voice.capabilities",
     "job.list",
     "briefing.generate",

@@ -34,6 +34,7 @@ def register_hands_and_factory_tools(
     factory: AgentFactory,
     skills: SkillRegistry,
     emit_overlay: Callable[[Event], Awaitable[None]] | None = None,
+    delegate_fn: Callable[[str, str], Awaitable[str]] | None = None,
 ) -> None:
     browser = BrowserHands()
 
@@ -182,3 +183,25 @@ def register_hands_and_factory_tools(
     ]
     for spec in specs:
         registry.register(spec)
+
+    if delegate_fn is not None:
+        async def agent_delegate(args: dict[str, Any]) -> str:
+            target_id = str(args["agent_id"]).strip()
+            task = str(args["task"]).strip()
+            return await delegate_fn(target_id, task)
+
+        registry.register(
+            ToolSpec(
+                "agent.delegate",
+                "Delegate a subtask to a specialist agent (e.g., research-analyst, planner, business-planner, content-planner, software-engineer, recommendation-advisor, security-expert, social-media-marketer, contact-researcher, client-finder, video-editor, brand-designer, video-learner) in an isolated sub-session.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "agent_id": {"type": "string", "description": "Specialist agent id from agent.list"},
+                        "task": {"type": "string", "description": "Clear subtask prompt for the specialist"},
+                    },
+                    "required": ["agent_id", "task"],
+                },
+                agent_delegate,
+            )
+        )

@@ -33,10 +33,6 @@ async def serve_stdio() -> None:
         sys.stdout.write(ev.to_json_line() + "\n")
         sys.stdout.flush()
 
-    register_builtin_tools(tools, config.workspace_dir, memory, skills)
-    register_hands_and_factory_tools(tools, factory, skills, emit_overlay=emit)
-    register_voice_and_scheduler_tools(tools, scheduler)
-    register_video_learner_tools(tools, config.workspace_dir, memory)
     sentinel = SentinelPolicy(config.workspace_dir)
     router = ModelRouter(config.providers)
     loop = AgentLoop(config, router, memory, skills, tools, sentinel)
@@ -66,6 +62,26 @@ async def serve_stdio() -> None:
         finally:
             pending_approvals.pop(req_id, None)
 
+    async def delegate_to_specialist(target_agent_id: str, task: str) -> str:
+        from dataclasses import replace
+
+        sub_config = replace(config, max_steps=min(8, config.max_steps))
+        sub_loop = AgentLoop(sub_config, router, memory, skills, tools, sentinel)
+        sub_sid = memory.create_session(agent_id=target_agent_id, title=f"Subagent: {target_agent_id}")
+        return await sub_loop.run_turn(
+            sub_sid,
+            task,
+            emit,
+            request_approval,
+            prefer_local=False,
+            agent_id=target_agent_id,
+        )
+
+    register_builtin_tools(tools, config.workspace_dir, memory, skills)
+    register_hands_and_factory_tools(tools, factory, skills, emit_overlay=emit, delegate_fn=delegate_to_specialist)
+    register_voice_and_scheduler_tools(tools, scheduler)
+    register_video_learner_tools(tools, config.workspace_dir, memory)
+
     reader = asyncio.StreamReader()
     protocol = asyncio.StreamReaderProtocol(reader)
     await asyncio.get_running_loop().connect_read_pipe(lambda: protocol, sys.stdin)
@@ -88,22 +104,30 @@ async def serve_stdio() -> None:
             loop.cancel()
         elif ev.type == "agent.reload":
             skills.reload()
-            await emit(Event("status", ev.session_id, {"reloaded": True}))
+            await emit(Event("status", ev.session_id, {"reloaded": True, "agents": factory.list_agents()}))
         elif ev.type == "chat.send":
-            sid = ev.session_id or memory.create_session()
+            agent_id = str(ev.payload.get("agent_id") or "default")
+            sid = ev.session_id or memory.create_session(agent_id=agent_id)
             text = str(ev.payload.get("text", ""))
             prefer_local = bool(ev.payload.get("prefer_local", False))
 
-            async def _run_safe(session_id: str, prompt_text: str, local_only: bool) -> None:
-                await emit(Event("status", session_id, {"thinking": True}))
+            async def _run_safe(session_id: str, prompt_text: str, local_only: bool, active_agent: str) -> None:
+                await emit(Event("status", session_id, {"thinking": True, "agent_id": active_agent}))
                 try:
-                    await loop.run_turn(session_id, prompt_text, emit, request_approval, prefer_local=local_only)
+                    await loop.run_turn(
+                        session_id,
+                        prompt_text,
+                        emit,
+                        request_approval,
+                        prefer_local=local_only,
+                        agent_id=active_agent,
+                    )
                 except Exception as exc:  # noqa: BLE001
                     await emit(Event("error", session_id, {"reason": str(exc)}))
                 finally:
-                    await emit(Event("status", session_id, {"thinking": False}))
+                    await emit(Event("status", session_id, {"thinking": False, "agent_id": active_agent}))
 
-            asyncio.create_task(_run_safe(sid, text, prefer_local))
+            asyncio.create_task(_run_safe(sid, text, prefer_local, agent_id))
 
 
 def main() -> None:

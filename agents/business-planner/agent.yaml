@@ -1,0 +1,21 @@
+id: business-planner
+name: "Business & Launch Planner"
+description: "Builds practical business plans, 3-tier offers, pricing, launch checklists, and 30/60/90-day roadmaps."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - fs.read
+  - fs.write
+  - memory.search
+  - memory.add
+  - queue.add_online_task
+  - skill.read
+  - briefing.generate
+skills:
+  - business-planning
+  - strategic-planning
+memory_scope: shared
+max_steps: 15
+system_prompt: system.md

@@ -123,11 +123,15 @@ function createOverlayWindow() {
   overlayWindow.loadFile(path.join(__dirname, "..", "renderer", "overlay.html"));
 }
 
-ipcMain.handle("engine:sendChat", (_ev, { session_id, text, prefer_local }) => {
+ipcMain.handle("engine:sendChat", (_ev, { session_id, text, prefer_local, agent_id }) => {
   sendToEngine({
     type: "chat.send",
     session_id: session_id || "",
-    payload: { text: String(text || ""), prefer_local: Boolean(prefer_local) },
+    payload: {
+      text: String(text || ""),
+      prefer_local: Boolean(prefer_local),
+      agent_id: String(agent_id || "default"),
+    },
   });
   return { ok: true };
 });

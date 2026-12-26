@@ -6,6 +6,69 @@ const debugToolsToggle = document.getElementById("debugToolsToggle");
 const brainStatus = document.getElementById("brainStatus");
 const liveBar = document.getElementById("liveBar");
 const liveText = document.getElementById("liveText");
+const agentSelect = document.getElementById("agentSelect");
+const agentDesc = document.getElementById("agentDesc");
+const topbarTitle = document.querySelector(".topbar-title");
+
+const agentMetaMap = new Map([
+  ["default", { name: "Openskill Agent (All-in-One)", description: "General AI partner with all skills" }],
+]);
+let initialLoadPending = true;
+
+function populateAgents(agents) {
+  if (!agentSelect || !Array.isArray(agents)) return;
+  const current = agentSelect.value || "default";
+  agentMetaMap.clear();
+  agentMetaMap.set("default", {
+    name: "Openskill Agent (All-in-One)",
+    description: "General AI partner with all skills",
+  });
+
+  const sorted = [...agents]
+    .filter((a) => a && a.id && a.id !== "default")
+    .sort((a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id)));
+
+  for (const a of sorted) {
+    agentMetaMap.set(a.id, {
+      name: a.name || a.id,
+      description: a.description || "Specialist agent",
+    });
+  }
+
+  agentSelect.innerHTML = "";
+  const defaultOpt = document.createElement("option");
+  defaultOpt.value = "default";
+  defaultOpt.textContent = "Openskill Agent (All-in-One)";
+  agentSelect.appendChild(defaultOpt);
+
+  for (const a of sorted) {
+    const opt = document.createElement("option");
+    opt.value = a.id;
+    opt.textContent = a.name || a.id;
+    agentSelect.appendChild(opt);
+  }
+
+  agentSelect.value = agentMetaMap.has(current) ? current : "default";
+  updateAgentDisplay();
+}
+
+function updateAgentDisplay() {
+  const activeId = agentSelect ? agentSelect.value : "default";
+  const meta = agentMetaMap.get(activeId) || agentMetaMap.get("default");
+  if (agentDesc && meta) agentDesc.textContent = meta.description;
+  if (topbarTitle && meta) {
+    topbarTitle.textContent = activeId === "default" ? "Workspace Session" : meta.name;
+  }
+}
+
+if (agentSelect) {
+  agentSelect.addEventListener("change", () => {
+    sessionId = "";
+    updateAgentDisplay();
+    const meta = agentMetaMap.get(agentSelect.value);
+    if (meta) addBubble("tool", `Switched to specialist: ${meta.name}`);
+  });
+}
 
 function setLiveStatus(text) {
   if (!liveBar || !liveText) return;
@@ -107,6 +170,7 @@ stopBtn.addEventListener("click", () => {
 });
 
 reloadBtn.addEventListener("click", () => {
+  initialLoadPending = false;
   window.myagent.reloadAgents();
 });
 
@@ -129,6 +193,7 @@ chatForm.addEventListener("submit", async (e) => {
     session_id: sessionId,
     text,
     prefer_local: offlineToggle.checked,
+    agent_id: agentSelect ? agentSelect.value : "default",
   });
 });
 
@@ -136,6 +201,7 @@ window.myagent.onEvent((ev) => {
   if (ev.session_id) sessionId = ev.session_id;
   const p = ev.payload || {};
   if (ev.type === "status") {
+    if (Array.isArray(p.agents)) populateAgents(p.agents);
     if (p.thinking === true) {
       brainStatus.textContent = "Brain: Thinking...";
       setLiveStatus("Thinking...");
@@ -147,7 +213,13 @@ window.myagent.onEvent((ev) => {
       setLiveStatus("");
       addBubble("tool", "[Emergency Stop triggered via hotkey]");
     }
-    if (p.reloaded) addBubble("tool", "[Skills & Agents reloaded]");
+    if (p.reloaded) {
+      if (initialLoadPending) {
+        initialLoadPending = false;
+      } else {
+        addBubble("tool", "[Skills & Agents reloaded]");
+      }
+    }
   } else if (ev.type === "tool.call") {
     const label = `Running ${p.tool || "action"}...`;
     brainStatus.textContent = label;
@@ -174,3 +246,6 @@ window.myagent.onEvent((ev) => {
     addBubble("tool", `[error] ${p.reason || "Unknown error"}`);
   }
 });
+
+// Load specialist agents immediately on startup (silent)
+window.myagent.reloadAgents();

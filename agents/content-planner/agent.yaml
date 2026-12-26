@@ -1,0 +1,23 @@
+id: content-planner
+name: "Content & Campaign Planner"
+description: "Plans multi-week YouTube, TikTok, and Reels publishing calendars, batching schedules, and campaigns."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - fs.read
+  - fs.write
+  - memory.search
+  - memory.add
+  - queue.add_online_task
+  - job.create
+  - job.list
+  - skill.read
+skills:
+  - social-media-marketing
+  - video-producer
+  - strategic-planning
+memory_scope: shared
+max_steps: 15
+system_prompt: system.md

@@ -39,11 +39,26 @@ class AgentLoop:
     def cancel(self) -> None:
         self._cancel_flag = True
 
-    def _build_system_prompt(self) -> str:
-        parts: list[str] = []
-        default_prompt = self.config.agents_dir / "default" / "system.md"
+    def _resolve_agent_prompt(self, agent_id: str) -> tuple[str, str]:
+        safe_id = str(agent_id or "default").strip() or "default"
+        agents_root = self.config.agents_dir.resolve()
+        candidate_dir = (agents_root / safe_id).resolve()
+        if candidate_dir != agents_root and agents_root in candidate_dir.parents:
+            prompt_file = candidate_dir / "system.md"
+            if prompt_file.is_file():
+                return safe_id, prompt_file.read_text(encoding="utf-8").strip()
+        default_prompt = agents_root / "default" / "system.md"
         if default_prompt.is_file():
-            parts.append(default_prompt.read_text(encoding="utf-8").strip())
+            return "default", default_prompt.read_text(encoding="utf-8").strip()
+        return "default", ""
+
+    def _build_system_prompt(self, agent_id: str = "default") -> str:
+        parts: list[str] = []
+        resolved_id, prompt_text = self._resolve_agent_prompt(agent_id)
+        if prompt_text:
+            parts.append(prompt_text)
+        if resolved_id != "default":
+            parts.append(f"## Active Agent\nYou are operating as specialist agent: {resolved_id}")
         md_mem = self.memory.load_markdown_context()
         if md_mem:
             parts.append("## Long-Term Memory Context\n" + md_mem)
@@ -59,11 +74,12 @@ class AgentLoop:
         emit: EventSink,
         request_approval: ApprovalCallback,
         prefer_local: bool = False,
+        agent_id: str = "default",
     ) -> str:
         self._cancel_flag = False
         self.memory.append_message(session_id, "user", user_text)
 
-        messages: list[dict[str, Any]] = [{"role": "system", "content": self._build_system_prompt()}]
+        messages: list[dict[str, Any]] = [{"role": "system", "content": self._build_system_prompt(agent_id)}]
         messages.extend(self.memory.get_recent_messages(session_id, limit=24))
         tool_schemas = self.tools.openai_schemas()
 
@@ -73,7 +89,7 @@ class AgentLoop:
                 return "Cancelled by user."
 
             resp = await self.router.complete(messages, tools=tool_schemas, prefer_local=prefer_local)
-            await emit(Event("status", session_id, {"step": step, "provider": resp.provider_name, "model": resp.model}))
+            await emit(Event("status", session_id, {"step": step, "agent_id": agent_id, "provider": resp.provider_name, "model": resp.model}))
 
             if not resp.tool_calls:
                 self.memory.append_message(session_id, "assistant", resp.content)
