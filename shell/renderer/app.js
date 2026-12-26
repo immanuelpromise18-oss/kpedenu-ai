@@ -1,4 +1,6 @@
 const messagesEl = document.getElementById("messages");
+const messagesInner = document.getElementById("messagesInner") || messagesEl;
+const quickGrid = document.getElementById("quickGrid");
 const chatForm = document.getElementById("chatForm");
 const promptInput = document.getElementById("promptInput");
 const offlineToggle = document.getElementById("offlineToggle");
@@ -330,13 +332,71 @@ let sessionId = "";
 let activeApprovalId = null;
 let countdownTimer = null;
 
+function appendSafeRichText(container, text) {
+  const str = String(text || "");
+  const tokenRe = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  const parts = str.split(tokenRe);
+  for (const part of parts) {
+    if (!part) continue;
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      const strong = document.createElement("strong");
+      strong.textContent = part.slice(2, -2);
+      container.appendChild(strong);
+    } else if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      const code = document.createElement("code");
+      code.className = "inline-code";
+      code.textContent = part.slice(1, -1);
+      container.appendChild(code);
+    } else {
+      container.appendChild(document.createTextNode(part));
+    }
+  }
+}
+
 function addBubble(kind, text) {
+  const row = document.createElement("div");
+  row.className = `msg-row ${kind}`;
+
+  if (kind === "user" || kind === "assistant") {
+    const sender = document.createElement("div");
+    sender.className = "msg-sender";
+    if (kind === "user") {
+      sender.textContent = "You";
+    } else {
+      const activeId = agentSelect ? agentSelect.value : "default";
+      const meta = agentMetaMap.get(activeId);
+      sender.textContent = activeId === "default" ? "Openskill Agent" : (meta ? meta.name : activeId);
+    }
+    row.appendChild(sender);
+  }
+
   const div = document.createElement("div");
   div.className = `msg ${kind}`;
-  div.textContent = text;
-  messagesEl.appendChild(div);
+  if (kind === "assistant") {
+    appendSafeRichText(div, text);
+  } else {
+    div.textContent = text;
+  }
+  row.appendChild(div);
+  messagesInner.appendChild(row);
   messagesEl.scrollTop = messagesEl.scrollHeight;
 }
+
+document.querySelectorAll(".quick-card").forEach((card) => {
+  card.addEventListener("click", () => {
+    const targetAgent = card.dataset.agent;
+    const promptText = card.dataset.prompt || "";
+    if (targetAgent && agentSelect && agentMetaMap.has(targetAgent)) {
+      agentSelect.value = targetAgent;
+      sessionId = "";
+      updateAgentDisplay();
+    }
+    if (quickGrid) quickGrid.classList.add("hidden");
+    if (welcomeCard) welcomeCard.classList.add("hidden");
+    promptInput.value = promptText;
+    chatForm.requestSubmit();
+  });
+});
 
 function closeApproval(decision) {
   if (!activeApprovalId) return;
@@ -398,6 +458,7 @@ chatForm.addEventListener("submit", async (e) => {
   renderAttachmentBar();
 
   const text = rawText || "Please inspect the attached file(s).";
+  if (quickGrid) quickGrid.classList.add("hidden");
   promptInput.value = "";
   const bubbleText = attached.length
     ? `${text}\n[Attached: ${attached.map((a) => a.name).join(", ")}]`
