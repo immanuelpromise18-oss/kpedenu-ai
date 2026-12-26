@@ -868,6 +868,7 @@ window.myagent.onEvent((ev) => {
       else if (p.tool === "desktop.type") label = "Typing in your active app...";
       else if (p.tool === "desktop.press_keys") label = "Pressing keyboard shortcut...";
       else if (p.tool === "desktop.scroll") label = "Scrolling on your desktop...";
+      else if (p.tool === "desktop.wait") label = (p.args && p.args.reason) || "Waiting for app to load...";
       else if (isTermTool) label = "Working on task...";
     }
     brainStatus.textContent = label;

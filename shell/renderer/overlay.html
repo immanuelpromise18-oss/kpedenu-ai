@@ -2,43 +2,130 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>MyAgent Overlay</title>
+  <title>Openskill Agent Live Overlay</title>
   <style>
-    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; pointer-events: none; }
-    #ring {
-      position: fixed; width: 34px; height: 34px; border-radius: 50%;
-      border: 3px solid #4f8cff; transform: translate(-50%, -50%);
-      display: none; box-shadow: 0 0 18px rgba(79, 140, 255, 0.9);
-      transition: left 0.35s ease-out, top 0.35s ease-out;
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      pointer-events: none;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
-    #caption {
-      position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
-      background: rgba(11, 16, 32, 0.92); color: #fff; padding: 10px 20px;
-      border: 1px solid rgba(79, 140, 255, 0.5);
-      border-radius: 999px; font: 600 14px system-ui, sans-serif; display: none;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    #hud {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      align-items: center;
+      gap: 10px;
+      background: rgba(10, 15, 30, 0.94);
+      color: #f8fafc;
+      padding: 9px 16px;
+      border: 1px solid rgba(91, 140, 255, 0.55);
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 600;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 18px rgba(91, 140, 255, 0.25);
+      max-width: 72vw;
+    }
+    #hudDot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #5b8cff;
+      box-shadow: 0 0 12px #5b8cff;
+      flex-shrink: 0;
+      animation: hudPulse 1.1s infinite ease-in-out;
+    }
+    @keyframes hudPulse {
+      0%, 100% { transform: scale(0.85); opacity: 0.6; }
+      50% { transform: scale(1.25); opacity: 1; }
+    }
+    #hudText {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #hudHint {
+      font-size: 11px;
+      font-weight: 500;
+      color: #94a3b8;
+      padding-left: 8px;
+      border-left: 1px solid rgba(148, 163, 184, 0.25);
+      white-space: nowrap;
+    }
+    #ring {
+      position: fixed;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 3px solid #5b8cff;
+      transform: translate(-50%, -50%);
+      display: none;
+      box-shadow: 0 0 20px rgba(91, 140, 255, 0.95);
+      transition: left 0.28s ease-out, top 0.28s ease-out;
+    }
+    #ripple {
+      position: fixed;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 3px solid #38bdf8;
+      transform: translate(-50%, -50%) scale(0.5);
+      opacity: 0;
+      display: none;
+      pointer-events: none;
+    }
+    #ripple.active {
+      display: block;
+      animation: clickRipple 0.55s ease-out forwards;
+    }
+    @keyframes clickRipple {
+      0% { transform: translate(-50%, -50%) scale(0.6); opacity: 0.95; }
+      100% { transform: translate(-50%, -50%) scale(3.0); opacity: 0; }
     }
   </style>
 </head>
 <body>
+  <div id="hud">
+    <span id="hudDot"></span>
+    <span id="hudText"></span>
+    <span id="hudHint">Ctrl+Shift+Esc to stop</span>
+  </div>
   <div id="ring"></div>
-  <div id="caption"></div>
+  <div id="ripple"></div>
   <script>
+    const hud = document.getElementById("hud");
+    const hudText = document.getElementById("hudText");
     const ring = document.getElementById("ring");
-    const caption = document.getElementById("caption");
+    const ripple = document.getElementById("ripple");
+
     window.myagent.onOverlayUpdate((p) => {
+      if (!p || p.clear) {
+        hud.style.display = "none";
+        ring.style.display = "none";
+        ripple.classList.remove("active");
+        ripple.style.display = "none";
+        return;
+      }
       if (p.x != null && p.y != null) {
         ring.style.left = `${p.x}px`;
         ring.style.top = `${p.y}px`;
         ring.style.display = "block";
-      } else {
-        ring.style.display = "none";
+        if (p.pulse) {
+          ripple.style.left = `${p.x}px`;
+          ripple.style.top = `${p.y}px`;
+          ripple.classList.remove("active");
+          void ripple.offsetWidth;
+          ripple.classList.add("active");
+        }
       }
       if (p.caption) {
-        caption.textContent = p.caption;
-        caption.style.display = "block";
-      } else {
-        caption.style.display = "none";
+        hudText.textContent = p.caption;
+        hud.style.display = "flex";
       }
     });
   </script>

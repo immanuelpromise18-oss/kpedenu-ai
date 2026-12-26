@@ -150,14 +150,13 @@ def analyze_screen_with_vision(
     b64 = base64.b64encode(jpeg_bytes).decode("ascii")
     user_q = str(question or "Describe the active window, visible buttons, menus, and layout.").strip()
     prompt = (
-        f"You are looking at a live screenshot of the user's Linux desktop. "
-        f"The logical screen resolution is {logical_w}x{logical_h} "
+        f"You are controlling the user's live Linux desktop. "
+        f"Logical screen resolution is {logical_w}x{logical_h} "
         f"(top-left is (0, 0), bottom-right is ({logical_w}, {logical_h})). "
-        f"Answer concisely and practically:\n"
-        f"1. What app/window is currently open and focused?\n"
-        f"2. Identify the key visible UI controls/buttons relevant to the user's task with "
-        f"estimated logical (x, y) center coordinates inside {logical_w}x{logical_h}.\n"
-        f"3. Question: {user_q}"
+        f"Respond concisely and specifically:\n"
+        f"1. **Window State:** What app/window is open and focused right now? (loading/splash vs ready workspace, or any modal/dialog blocking it).\n"
+        f"2. **Clickable Controls:** List up to 12 visible buttons, tabs, menus, or text inputs with exact label and estimated logical (x, y) center coordinates inside {logical_w}x{logical_h}.\n"
+        f"3. **Next Best Action:** Recommend the single best concrete next tool call (`desktop.click(x, y)`, `desktop.type(...)`, `desktop.press_keys(...)`, or `desktop.wait(...)`) to progress toward: {user_q}"
     )
 
     key = str(api_key or "").strip()

@@ -58,16 +58,22 @@ class TestWaylandDesktop(unittest.TestCase):
 
     def test_analyze_screen_gemini_and_ollama_fallback(self) -> None:
         fake_jpeg = b"\xff\xd8\xff\xe0fake"
-        with patch(
-            "urllib.request.urlopen",
-            return_value=_FakeHTTPResp(
+        captured_prompt: list[str] = []
+
+        def fake_gemini(req, timeout=25.0):  # noqa: ANN001
+            body = json.loads(req.data.decode("utf-8"))
+            captured_prompt.append(body["contents"][0]["parts"][0]["text"])
+            return _FakeHTTPResp(
                 {"candidates": [{"content": {"parts": [{"text": "SoundCraft open. Play at (640, 680)."}]}}]}
-            ),
-        ):
+            )
+
+        with patch("urllib.request.urlopen", side_effect=fake_gemini):
             res = analyze_screen_with_vision(fake_jpeg, 1920, 1080, "Where is Play?", "AQ.test-key")
         self.assertTrue(res["ok"])
         self.assertIn("SoundCraft", res["analysis"])
         self.assertTrue(res["backend"].startswith("gemini-vision:"))
+        self.assertIn("(x, y)", captured_prompt[0])
+        self.assertIn("Next Best Action", captured_prompt[0])
 
         with patch(
             "urllib.request.urlopen",
@@ -89,7 +95,7 @@ class TestWaylandDesktop(unittest.TestCase):
             SkillRegistry(repo_root / "skills"),
             wayland_client=WaylandPortalClient(),
         )
-        expected = ("desktop.see_screen", "desktop.click", "desktop.type", "desktop.press_keys", "desktop.scroll")
+        expected = ("desktop.see_screen", "desktop.click", "desktop.type", "desktop.press_keys", "desktop.scroll", "desktop.wait")
         with tempfile.TemporaryDirectory() as tmp:
             sentinel = SentinelPolicy(Path(tmp))
             for name in expected:

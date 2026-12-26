@@ -42,9 +42,18 @@ def register_hands_and_factory_tools(
 ) -> None:
     browser = BrowserHands()
 
-    async def _overlay(x: int | None, y: int | None, caption: str, clear: bool = False) -> None:
+    async def _overlay(
+        self_x_unused: int | None = None,
+        y: int | None = None,
+        caption: str = "",
+        clear: bool = False,
+        pulse: bool = False,
+    ) -> None:
         if emit_overlay is not None:
-            payload: dict[str, Any] = {"clear": True} if clear else {"x": x, "y": y, "caption": caption}
+            if clear:
+                payload: dict[str, Any] = {"clear": True}
+            else:
+                payload = {"x": self_x_unused, "y": y, "caption": caption, "pulse": pulse}
             await emit_overlay(Event("overlay.update", "", payload))
 
     async def _stream_desktop_frame(
@@ -82,11 +91,23 @@ def register_hands_and_factory_tools(
             hint = f" Similar/installed apps: {', '.join(near)}" if near else ""
             return f"Error: Could not find '{raw_name}' installed on this computer.{hint}"
 
-        await _overlay(640, 360, f"Openskill Agent: Opening {label}...")
+        await _overlay(None, None, f"Openskill Agent · Launching {label}...")
         subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        await asyncio.sleep(1.5)
-        await _overlay(None, None, "", clear=True)
-        return f"Opened {label}" + (f" at {url}" if url else "")
+        await asyncio.sleep(2.5)
+        return json.dumps(
+            {
+                "ok": True,
+                "opened": label,
+                "url": url,
+                "next_step": (
+                    "The app window is now launching on the laptop. You MUST call desktop.see_screen next "
+                    "to see the live window and its (x, y) controls, then actually use desktop.click / "
+                    "desktop.type / desktop.press_keys inside the app. Do NOT claim the task is done just "
+                    "by opening the app or writing a local file."
+                ),
+            },
+            indent=2,
+        )
 
     async def desktop_list_apps(args: dict[str, Any]) -> str:
         query = str(args.get("query") or "").strip().lower()
@@ -261,9 +282,12 @@ def register_hands_and_factory_tools(
     if wayland_client is not None:
         async def desktop_see_screen(args: dict[str, Any]) -> str:
             question = str(args.get("question") or "").strip()
+            await _overlay(None, None, "", clear=True)
+            await asyncio.sleep(0.12)
             shot = await wayland_client.capture_screen()
             if not shot.get("ok"):
                 return json.dumps(shot, indent=2)
+            await _overlay(None, None, "Openskill Agent · Understanding what is on screen...")
             await _stream_desktop_frame(shot, "Inspecting your live desktop")
             api_key = os.environ.get("OMNIROUTE_API_KEY", "").strip()
             ollama_url = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").strip()
@@ -294,10 +318,9 @@ def register_hands_and_factory_tools(
             button = str(args.get("button") or "left")
             count = int(args.get("count") or 1)
             caption = str(args.get("caption") or f"Clicking ({x}, {y})")
-            await _overlay(x, y, caption)
+            await _overlay(x, y, f"Openskill Agent · {caption}", pulse=True)
             res = await wayland_client.click(x, y, button=button, count=count)
             await asyncio.sleep(0.45)
-            await _overlay(None, None, "", clear=True)
             if res.get("ok"):
                 shot = await wayland_client.capture_screen()
                 await _stream_desktop_frame(shot, caption, cursor=(x, y))
@@ -307,10 +330,9 @@ def register_hands_and_factory_tools(
             text = str(args["text"])
             submit = bool(args.get("submit", False))
             caption = str(args.get("caption") or f"Typing: {text[:30]}")
-            await _overlay(640, 60, caption)
+            await _overlay(None, None, f"Openskill Agent · {caption}")
             res = await wayland_client.type_text(text, submit=submit)
             await asyncio.sleep(0.35)
-            await _overlay(None, None, "", clear=True)
             if res.get("ok"):
                 shot = await wayland_client.capture_screen()
                 await _stream_desktop_frame(shot, caption)
@@ -319,10 +341,9 @@ def register_hands_and_factory_tools(
         async def desktop_press_keys(args: dict[str, Any]) -> str:
             keys = [str(k) for k in (args.get("keys") or [])]
             caption = str(args.get("caption") or f"Pressing {'+'.join(keys)}")
-            await _overlay(640, 60, caption)
+            await _overlay(None, None, f"Openskill Agent · {caption}")
             res = await wayland_client.press_keys(keys)
             await asyncio.sleep(0.35)
-            await _overlay(None, None, "", clear=True)
             if res.get("ok"):
                 shot = await wayland_client.capture_screen()
                 await _stream_desktop_frame(shot, caption)
@@ -331,12 +352,20 @@ def register_hands_and_factory_tools(
         async def desktop_scroll(args: dict[str, Any]) -> str:
             steps = int(args.get("steps") or 3)
             caption = str(args.get("caption") or ("Scrolling down" if steps >= 0 else "Scrolling up"))
+            await _overlay(None, None, f"Openskill Agent · {caption}")
             res = await wayland_client.scroll(steps)
             await asyncio.sleep(0.35)
             if res.get("ok"):
                 shot = await wayland_client.capture_screen()
                 await _stream_desktop_frame(shot, caption)
             return json.dumps(res, indent=2)
+
+        async def desktop_wait(args: dict[str, Any]) -> str:
+            secs = max(0.5, min(float(args.get("seconds") or 2.0), 10.0))
+            reason = str(args.get("reason") or f"Waiting {secs:.1f}s for app to finish loading...")
+            await _overlay(None, None, f"Openskill Agent · {reason}")
+            await asyncio.sleep(secs)
+            return json.dumps({"ok": True, "waited_s": secs})
 
         for spec in (
             ToolSpec(
@@ -404,6 +433,18 @@ def register_hands_and_factory_tools(
                     },
                 },
                 desktop_scroll,
+            ),
+            ToolSpec(
+                "desktop.wait",
+                "Pause briefly (0.5–10s) while a launched app loads or finishes rendering before calling desktop.see_screen again.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "seconds": {"type": "number"},
+                        "reason": {"type": "string"},
+                    },
+                },
+                desktop_wait,
             ),
         ):
             registry.register(spec)

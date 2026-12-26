@@ -43,6 +43,9 @@ function startEngine() {
           overlayWindow.webContents.send("overlay:update", event.payload);
         }
       }
+      if ((event.type === "done" || event.type === "error") && overlayWindow && !overlayWindow.isDestroyed()) {
+        overlayWindow.hide();
+      }
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send("engine:event", event);
       }

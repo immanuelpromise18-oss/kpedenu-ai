@@ -128,6 +128,7 @@ _SAFE_TOOLS = {
     "desktop.type",
     "desktop.press_keys",
     "desktop.scroll",
+    "desktop.wait",
     "video.extract_transcript",
     "video.save_report",
     "computer.open_url",

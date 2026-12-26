@@ -47,7 +47,7 @@ class EngineConfig:
     memory_dir: Path
     skills_dir: Path
     agents_dir: Path
-    max_steps: int = 20
+    max_steps: int = 30
     approval_timeout_s: float = 24.0
     providers: list[ProviderEndpoint] = field(default_factory=list)
 
