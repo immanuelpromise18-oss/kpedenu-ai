@@ -27,6 +27,7 @@ const browseProjectParentBtn = document.getElementById("browseProjectParentBtn")
 const openExistingFolderBtn = document.getElementById("openExistingFolderBtn");
 const cancelNewProjectBtn = document.getElementById("cancelNewProjectBtn");
 const topbarTitle = document.querySelector(".topbar-title");
+const specialistCountPill = document.getElementById("specialistCountPill");
 const micBtn = document.getElementById("micBtn");
 const micLabel = document.getElementById("micLabel");
 const computerToggleBtn = document.getElementById("computerToggleBtn");
@@ -557,6 +558,9 @@ function populateAgents(agents) {
   }
 
   agentSelect.value = agentMetaMap.has(current) ? current : "default";
+  if (specialistCountPill) {
+    specialistCountPill.textContent = `${agentMetaMap.size} Specialists Ready`;
+  }
   updateAgentDisplay();
 }
 

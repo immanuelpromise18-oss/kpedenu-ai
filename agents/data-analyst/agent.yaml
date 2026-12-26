@@ -1,0 +1,24 @@
+id: data-analyst
+name: "Data Analyst"
+description: "Data analysis specialist: cleans CSV/Excel/JSON datasets, computes real statistics, detects trends and anomalies, builds visual HTML dashboards, and previews spreadsheets live."
+model:
+  provider: auto
+  online_model: auto
+  offline_model: qwen2.5-coder:7b
+tools:
+  - fs.read
+  - fs.write
+  - fs.list
+  - computer.run_terminal
+  - computer.preview_file
+  - computer.list_uploads
+  - places.find_contacts
+  - web.fetch
+  - memory.search
+  - memory.add
+  - skill.read
+skills:
+  - data-analysis
+memory_scope: shared
+max_steps: 18
+system_prompt: system.md

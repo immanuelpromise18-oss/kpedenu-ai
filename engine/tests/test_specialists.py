@@ -23,6 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 EXPECTED_AGENTS = {
     "default",
     "research-analyst",
+    "data-analyst",
     "planner",
     "business-planner",
     "content-planner",
@@ -46,13 +47,20 @@ class TestSpecialists(unittest.TestCase):
         found = {a["id"] for a in factory.list_agents()}
         missing = EXPECTED_AGENTS - found
         self.assertEqual(missing, set(), f"Missing specialist agents: {missing}")
-        self.assertGreaterEqual(len(found), 16)
+        self.assertGreaterEqual(len(found), 17)
 
     def test_new_skills_load_in_registry(self) -> None:
         skills = SkillRegistry(REPO_ROOT / "skills")
         names = {s.name for s in skills.list_index()}
         self.assertTrue(
-            {"recommendation-engine", "business-planning", "contact-finder", "contract-review", "legal-compliance"}.issubset(names)
+            {
+                "data-analysis",
+                "recommendation-engine",
+                "business-planning",
+                "contact-finder",
+                "contract-review",
+                "legal-compliance",
+            }.issubset(names)
         )
 
     def test_loop_loads_specialist_prompt_and_blocks_traversal(self) -> None:
@@ -73,6 +81,10 @@ class TestSpecialists(unittest.TestCase):
                 self.assertIn("Client & Customer Contact Finder", prompt)
                 self.assertIn("Active Agent", prompt)
                 self.assertIn("contact-researcher", prompt)
+
+                data_prompt = loop._build_system_prompt("data-analyst")
+                self.assertIn("Data Analyst", data_prompt)
+                self.assertIn("computer.preview_file", data_prompt)
 
                 # Path traversal must safely fall back to default persona
                 safe_prompt = loop._build_system_prompt("../etc")
@@ -114,7 +126,7 @@ class TestSpecialists(unittest.TestCase):
         resp = asyncio.run(_run())
         self.assertEqual(resp["type"], "status")
         self.assertTrue(resp["payload"]["reloaded"])
-        self.assertGreaterEqual(len(resp["payload"].get("agents", [])), 16)
+        self.assertGreaterEqual(len(resp["payload"].get("agents", [])), 17)
 
 
 if __name__ == "__main__":
