@@ -4,6 +4,18 @@ const promptInput = document.getElementById("promptInput");
 const offlineToggle = document.getElementById("offlineToggle");
 const debugToolsToggle = document.getElementById("debugToolsToggle");
 const brainStatus = document.getElementById("brainStatus");
+const liveBar = document.getElementById("liveBar");
+const liveText = document.getElementById("liveText");
+
+function setLiveStatus(text) {
+  if (!liveBar || !liveText) return;
+  if (text) {
+    liveText.textContent = text;
+    liveBar.classList.remove("hidden");
+  } else {
+    liveBar.classList.add("hidden");
+  }
+}
 const stopBtn = document.getElementById("stopBtn");
 const reloadBtn = document.getElementById("reloadBtn");
 const welcomeCard = document.getElementById("welcomeCard");
@@ -112,6 +124,7 @@ chatForm.addEventListener("submit", async (e) => {
   promptInput.value = "";
   addBubble("user", text);
   brainStatus.textContent = "Brain: Thinking...";
+  setLiveStatus("Thinking and planning...");
   await window.myagent.sendChat({
     session_id: sessionId,
     text,
@@ -123,24 +136,40 @@ window.myagent.onEvent((ev) => {
   if (ev.session_id) sessionId = ev.session_id;
   const p = ev.payload || {};
   if (ev.type === "status") {
-    if (p.thinking === true) brainStatus.textContent = "Brain: Thinking...";
+    if (p.thinking === true) {
+      brainStatus.textContent = "Brain: Thinking...";
+      setLiveStatus("Thinking...");
+    } else if (p.thinking === false) {
+      setLiveStatus("");
+    }
     if (p.provider) brainStatus.textContent = `Brain: ${p.provider} (${p.model || ""})`;
-    if (p.emergency_stop) addBubble("tool", "[Emergency Stop triggered via hotkey]");
+    if (p.emergency_stop) {
+      setLiveStatus("");
+      addBubble("tool", "[Emergency Stop triggered via hotkey]");
+    }
     if (p.reloaded) addBubble("tool", "[Skills & Agents reloaded]");
   } else if (ev.type === "tool.call") {
-    brainStatus.textContent = `Working: ${p.tool || "running action"}...`;
+    const label = `Running ${p.tool || "action"}...`;
+    brainStatus.textContent = label;
+    setLiveStatus(label);
     if (debugToolsToggle && debugToolsToggle.checked) {
       addBubble("tool", `Calling ${p.tool} ${JSON.stringify(p.args || {})}`);
     }
   } else if (ev.type === "tool.result") {
+    setLiveStatus("Reviewing result and preparing answer...");
     if (debugToolsToggle && debugToolsToggle.checked) {
       addBubble("tool", `[${p.ok ? "ok" : "denied/err"}] ${p.summary || ""}`);
     }
   } else if (ev.type === "approval.request") {
+    setLiveStatus(`Waiting for your approval on ${p.tool || "action"}...`);
     openApproval(p);
   } else if (ev.type === "token") {
+    setLiveStatus("");
     addBubble("assistant", p.delta || "");
+  } else if (ev.type === "done") {
+    setLiveStatus("");
   } else if (ev.type === "error") {
+    setLiveStatus("");
     brainStatus.textContent = "Brain: Error (see chat)";
     addBubble("tool", `[error] ${p.reason || "Unknown error"}`);
   }
