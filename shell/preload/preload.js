@@ -5,6 +5,9 @@ contextBridge.exposeInMainWorld("myagent", {
   resolveApproval: (payload) => ipcRenderer.invoke("engine:resolveApproval", payload),
   cancel: (session_id) => ipcRenderer.invoke("engine:cancel", { session_id }),
   reloadAgents: () => ipcRenderer.invoke("engine:reload"),
+  pickFiles: () => ipcRenderer.invoke("files:pick"),
+  listUploads: () => ipcRenderer.invoke("files:listUploads"),
+  deleteUpload: (name) => ipcRenderer.invoke("files:deleteUpload", { name }),
   onEvent: (callback) => {
     const listener = (_ev, data) => callback(data);
     ipcRenderer.on("engine:event", listener);

@@ -1,5 +1,6 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, screen } = require("electron");
+const { app, BrowserWindow, dialog, globalShortcut, ipcMain, screen } = require("electron");
 const { spawn } = require("node:child_process");
+const fs = require("node:fs");
 const path = require("node:path");
 const readline = require("node:readline");
 
@@ -123,7 +124,79 @@ function createOverlayWindow() {
   overlayWindow.loadFile(path.join(__dirname, "..", "renderer", "overlay.html"));
 }
 
-ipcMain.handle("engine:sendChat", (_ev, { session_id, text, prefer_local, agent_id, voice_mode }) => {
+function resolveUploadsDir() {
+  const dir = path.join(resolveRepoRoot(), ".agent_computer", "uploads");
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+function sanitizeFileName(rawName) {
+  const base = path.basename(String(rawName || "file"));
+  return base.replace(/[^a-zA-Z0-9._-]/g, "_") || "file";
+}
+
+function stageUploadedFiles(filePaths) {
+  const uploadsDir = resolveUploadsDir();
+  const staged = [];
+  for (const src of filePaths) {
+    if (!src || !fs.existsSync(src)) continue;
+    const stat = fs.statSync(src);
+    if (!stat.isFile()) continue;
+    const safeName = sanitizeFileName(src);
+    const parsed = path.parse(safeName);
+    let destName = safeName;
+    let destPath = path.join(uploadsDir, destName);
+    let counter = 1;
+    while (fs.existsSync(destPath)) {
+      destName = `${parsed.name}_${counter}${parsed.ext}`;
+      destPath = path.join(uploadsDir, destName);
+      counter += 1;
+    }
+    fs.copyFileSync(src, destPath);
+    staged.push({ name: destName, path: destPath, size: stat.size });
+  }
+  return staged;
+}
+
+ipcMain.handle("files:pick", async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: "Upload files for Openskill Agent",
+    properties: ["openFile", "multiSelections"],
+  });
+  if (result.canceled || !result.filePaths.length) {
+    return { ok: true, canceled: true, files: [] };
+  }
+  return { ok: true, canceled: false, files: stageUploadedFiles(result.filePaths) };
+});
+
+ipcMain.handle("files:listUploads", () => {
+  const uploadsDir = resolveUploadsDir();
+  const items = [];
+  for (const entry of fs.readdirSync(uploadsDir)) {
+    const full = path.join(uploadsDir, entry);
+    try {
+      const stat = fs.statSync(full);
+      if (stat.isFile()) {
+        items.push({ name: entry, path: full, size: stat.size, mtimeMs: stat.mtimeMs });
+      }
+    } catch {}
+  }
+  items.sort((a, b) => b.mtimeMs - a.mtimeMs);
+  return items.slice(0, 50).map(({ name, path: p, size }) => ({ name, path: p, size }));
+});
+
+ipcMain.handle("files:deleteUpload", (_ev, { name }) => {
+  const uploadsDir = path.resolve(resolveUploadsDir());
+  const safeName = path.basename(String(name || ""));
+  const target = path.resolve(uploadsDir, safeName);
+  if (safeName && path.dirname(target) === uploadsDir && fs.existsSync(target)) {
+    fs.unlinkSync(target);
+    return { ok: true };
+  }
+  return { ok: false };
+});
+
+ipcMain.handle("engine:sendChat", (_ev, { session_id, text, prefer_local, agent_id, voice_mode, attachments }) => {
   sendToEngine({
     type: "chat.send",
     session_id: session_id || "",
@@ -132,6 +205,7 @@ ipcMain.handle("engine:sendChat", (_ev, { session_id, text, prefer_local, agent_
       prefer_local: Boolean(prefer_local),
       agent_id: String(agent_id || "default"),
       voice_mode: Boolean(voice_mode),
+      attachments: Array.isArray(attachments) ? attachments : [],
     },
   });
   return { ok: true };

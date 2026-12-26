@@ -20,9 +20,107 @@ const computerUrl = document.getElementById("computerUrl");
 const computerAction = document.getElementById("computerAction");
 const computerCursor = document.getElementById("computerCursor");
 const computerTerminal = document.getElementById("computerTerminal");
+const attachBtn = document.getElementById("attachBtn");
+const sidebarUploadBtn = document.getElementById("sidebarUploadBtn");
+const uploadsList = document.getElementById("uploadsList");
+const attachmentBar = document.getElementById("attachmentBar");
 
 let activeAudio = null;
 let termStarted = false;
+let pendingAttachments = [];
+
+function formatBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function addPendingAttachment(file) {
+  if (!file || !file.path) return;
+  if (!pendingAttachments.some((a) => a.path === file.path)) {
+    pendingAttachments.push({ name: file.name, path: file.path, size: file.size || 0 });
+    renderAttachmentBar();
+  }
+}
+
+function renderAttachmentBar() {
+  if (!attachmentBar) return;
+  attachmentBar.innerHTML = "";
+  if (pendingAttachments.length === 0) {
+    attachmentBar.classList.add("hidden");
+    return;
+  }
+  attachmentBar.classList.remove("hidden");
+  pendingAttachments.forEach((file, idx) => {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.title = file.path;
+    const label = document.createElement("span");
+    label.textContent = `${file.name} (${formatBytes(file.size)})`;
+    const rm = document.createElement("button");
+    rm.type = "button";
+    rm.className = "chip-remove";
+    rm.textContent = "×";
+    rm.title = "Remove attachment";
+    rm.addEventListener("click", () => {
+      pendingAttachments.splice(idx, 1);
+      renderAttachmentBar();
+    });
+    chip.appendChild(label);
+    chip.appendChild(rm);
+    attachmentBar.appendChild(chip);
+  });
+}
+
+async function refreshUploadsList() {
+  if (!uploadsList || !window.myagent.listUploads) return;
+  const files = await window.myagent.listUploads();
+  uploadsList.innerHTML = "";
+  if (!Array.isArray(files) || files.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "hint";
+    empty.textContent = "No files uploaded yet";
+    uploadsList.appendChild(empty);
+    return;
+  }
+  for (const file of files) {
+    const row = document.createElement("div");
+    row.className = "upload-row";
+    const nameBtn = document.createElement("button");
+    nameBtn.type = "button";
+    nameBtn.className = "upload-name";
+    nameBtn.textContent = file.name;
+    nameBtn.title = `Click to attach ${file.name} (${formatBytes(file.size)})`;
+    nameBtn.addEventListener("click", () => addPendingAttachment(file));
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "upload-del";
+    delBtn.textContent = "×";
+    delBtn.title = `Delete ${file.name}`;
+    delBtn.addEventListener("click", async () => {
+      await window.myagent.deleteUpload(file.name);
+      pendingAttachments = pendingAttachments.filter((a) => a.path !== file.path);
+      renderAttachmentBar();
+      refreshUploadsList();
+    });
+    row.appendChild(nameBtn);
+    row.appendChild(delBtn);
+    uploadsList.appendChild(row);
+  }
+}
+
+async function handlePickFiles() {
+  if (!window.myagent.pickFiles) return;
+  const res = await window.myagent.pickFiles();
+  if (res && !res.canceled && Array.isArray(res.files)) {
+    for (const f of res.files) addPendingAttachment(f);
+    refreshUploadsList();
+  }
+}
+
+if (attachBtn) attachBtn.addEventListener("click", handlePickFiles);
+if (sidebarUploadBtn) sidebarUploadBtn.addEventListener("click", handlePickFiles);
 
 function stopVoice() {
   if (activeAudio) {
@@ -293,10 +391,18 @@ promptInput.addEventListener("keydown", (e) => {
 chatForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   stopVoice();
-  const text = promptInput.value.trim();
-  if (!text) return;
+  const rawText = promptInput.value.trim();
+  if (!rawText && pendingAttachments.length === 0) return;
+  const attached = [...pendingAttachments];
+  pendingAttachments = [];
+  renderAttachmentBar();
+
+  const text = rawText || "Please inspect the attached file(s).";
   promptInput.value = "";
-  addBubble("user", text);
+  const bubbleText = attached.length
+    ? `${text}\n[Attached: ${attached.map((a) => a.name).join(", ")}]`
+    : text;
+  addBubble("user", bubbleText);
   brainStatus.textContent = "Brain: Thinking...";
   setLiveStatus("Thinking and planning...");
   await window.myagent.sendChat({
@@ -305,6 +411,7 @@ chatForm.addEventListener("submit", async (e) => {
     prefer_local: offlineToggle.checked,
     agent_id: agentSelect ? agentSelect.value : "default",
     voice_mode: voiceToggle ? voiceToggle.checked : false,
+    attachments: attached,
   });
 });
 
@@ -394,5 +501,6 @@ window.myagent.onEvent((ev) => {
   }
 });
 
-// Load specialist agents immediately on startup (silent)
+// Load specialist agents and uploaded files immediately on startup (silent)
 window.myagent.reloadAgents();
+refreshUploadsList();

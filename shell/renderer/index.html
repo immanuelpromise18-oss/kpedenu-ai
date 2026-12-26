@@ -42,6 +42,16 @@
       </div>
 
       <div class="panel">
+        <div class="panel-header-row">
+          <h2>Uploaded Files</h2>
+          <button type="button" id="sidebarUploadBtn" class="btn secondary btn-xs" title="Upload files">+ Upload</button>
+        </div>
+        <div id="uploadsList" class="uploads-list">
+          <div class="hint">No files uploaded yet</div>
+        </div>
+      </div>
+
+      <div class="panel">
         <h2>Shortcuts</h2>
         <div class="hint">Emergency Stop: <kbd>Ctrl+Shift+Esc</kbd></div>
         <button id="reloadBtn" class="btn secondary">Reload Skills &amp; Agents</button>
@@ -74,8 +84,11 @@
         <span id="liveText">Working...</span>
       </div>
 
+      <div id="attachmentBar" class="attachment-bar hidden"></div>
+
       <form id="chatForm" class="composer">
         <textarea id="promptInput" rows="2" placeholder="Ask Openskill Agent to plan, code, design, research, or run tools..."></textarea>
+        <button type="button" id="attachBtn" class="btn secondary" title="Upload files from computer">+ File</button>
         <button type="button" id="micBtn" class="btn secondary" title="Speak to agent">Mic</button>
         <button type="submit" class="btn primary">Send</button>
       </form>

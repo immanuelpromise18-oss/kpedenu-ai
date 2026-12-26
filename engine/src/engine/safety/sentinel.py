@@ -85,6 +85,7 @@ _SAFE_TOOLS = {
     "computer.type",
     "computer.scroll",
     "computer.screenshot",
+    "computer.list_uploads",
 }
 
 

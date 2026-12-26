@@ -41,6 +41,16 @@ def register_computer_tools(registry: ToolRegistry, computer: AgentComputer) -> 
         )
         return json.dumps(res, indent=2)
 
+    async def computer_list_uploads(_: dict[str, Any]) -> str:
+        uploads_dir = computer.repo_root / ".agent_computer" / "uploads"
+        if not uploads_dir.is_dir():
+            return json.dumps({"ok": True, "uploads_dir": str(uploads_dir), "files": []}, indent=2)
+        files = []
+        for p in sorted(uploads_dir.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True):
+            if p.is_file():
+                files.append({"name": p.name, "path": str(p.resolve()), "size": p.stat().st_size})
+        return json.dumps({"ok": True, "uploads_dir": str(uploads_dir), "files": files}, indent=2)
+
     specs = [
         ToolSpec(
             "computer.open_url",
@@ -101,6 +111,12 @@ def register_computer_tools(registry: ToolRegistry, computer: AgentComputer) -> 
                 "required": ["command"],
             },
             computer_run_terminal,
+        ),
+        ToolSpec(
+            "computer.list_uploads",
+            "List files uploaded by the user into .agent_computer/uploads/ so you can read or analyze them.",
+            {"type": "object", "properties": {}},
+            computer_list_uploads,
         ),
     ]
     for spec in specs:

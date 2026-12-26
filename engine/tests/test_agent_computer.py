@@ -81,6 +81,47 @@ class TestAgentComputerAndVoice(unittest.TestCase):
         self.assertIn("Hello Promise", cleaned)
         self.assertIn("this link", cleaned)
 
+    def test_list_uploads_and_format_attachments(self) -> None:
+        import json
+        from engine.computer import AgentComputer
+        from engine.server import _format_attachments
+        from engine.tools import ToolRegistry
+        from engine.tools.computer_tools import register_computer_tools
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            uploads = root / ".agent_computer" / "uploads"
+            uploads.mkdir(parents=True)
+            txt = uploads / "contract.md"
+            txt.write_text("# NDA Draft\nConfidentiality term: 2 years.", encoding="utf-8")
+            pdf = uploads / "deck.pdf"
+            pdf.write_bytes(b"%PDF-1.4 fake")
+
+            outside = root / "secret.txt"
+            outside.write_text("TOP_SECRET_DO_NOT_INLINE", encoding="utf-8")
+
+            comp = AgentComputer(root)
+            tools = ToolRegistry()
+            register_computer_tools(tools, comp)
+            spec = tools.get("computer.list_uploads")
+            assert spec is not None
+            listed = json.loads(asyncio.run(spec.handler({})))
+            self.assertTrue(listed["ok"])
+            names = {f["name"] for f in listed["files"]}
+            self.assertEqual(names, {"contract.md", "deck.pdf"})
+
+            formatted = _format_attachments(
+                [
+                    {"name": "contract.md", "path": str(txt), "size": txt.stat().st_size},
+                    {"name": "deck.pdf", "path": str(pdf), "size": pdf.stat().st_size},
+                    {"name": "secret.txt", "path": str(outside), "size": outside.stat().st_size},
+                ],
+                uploads,
+            )
+            self.assertIn("Confidentiality term: 2 years.", formatted)
+            self.assertIn("deck.pdf", formatted)
+            self.assertNotIn("TOP_SECRET_DO_NOT_INLINE", formatted)
+
 
 if __name__ == "__main__":
     unittest.main()

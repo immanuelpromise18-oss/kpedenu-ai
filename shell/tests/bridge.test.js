@@ -10,12 +10,17 @@ const REPO_ROOT = path.resolve(__dirname, "..", "..");
 test("shell files exist and preload exposes safe narrow API", () => {
   const preload = fs.readFileSync(path.join(REPO_ROOT, "shell", "preload", "preload.js"), "utf8");
   assert.match(preload, /contextBridge\.exposeInMainWorld\("myagent"/);
+  assert.match(preload, /pickFiles:/);
+  assert.match(preload, /listUploads:/);
+  assert.match(preload, /deleteUpload:/);
   assert.doesNotMatch(preload, /nodeIntegration/);
 
   const mainJs = fs.readFileSync(path.join(REPO_ROOT, "shell", "main", "main.js"), "utf8");
   assert.match(mainJs, /contextIsolation:\s*true/);
   assert.match(mainJs, /sandbox:\s*true/);
   assert.match(mainJs, /CommandOrControl\+Shift\+Escape/);
+  assert.match(mainJs, /ipcMain\.handle\("files:pick"/);
+  assert.match(mainJs, /ipcMain\.handle\("files:listUploads"/);
 });
 
 test("Node -> Python engine.server JSON-lines stdio bridge roundtrip", async () => {
