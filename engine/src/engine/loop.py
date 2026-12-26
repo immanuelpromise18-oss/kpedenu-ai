@@ -59,6 +59,15 @@ class AgentLoop:
             parts.append(prompt_text)
         if resolved_id != "default":
             parts.append(f"## Active Agent\nYou are operating as specialist agent: {resolved_id}")
+        parts.append(
+            "## Human Voice & Agent Computer\n"
+            "- Talk warmly, naturally, and concisely like a real human teammate. Avoid robotic filler like "
+            "'As an AI language model'. Write smooth, natural sentences that sound great when spoken aloud.\n"
+            "- When researching websites, checking contacts, reviewing online pages, or running tasks, use your "
+            "dedicated **Agent Computer** (`computer.open_url`, `computer.click_text`, `computer.type`, "
+            "`computer.scroll`, `computer.screenshot`, `computer.run_terminal`) so the user can watch you work "
+            "live without interfering with their own mouse or keyboard."
+        )
         md_mem = self.memory.load_markdown_context()
         if md_mem:
             parts.append("## Long-Term Memory Context\n" + md_mem)

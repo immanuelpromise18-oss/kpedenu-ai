@@ -18,6 +18,10 @@
         "approval.request",
         "agent.created",
         "overlay.update",
+        "computer.frame",
+        "computer.terminal",
+        "voice.audio",
+        "voice.speak_request",
         "status",
         "done",
         "error"

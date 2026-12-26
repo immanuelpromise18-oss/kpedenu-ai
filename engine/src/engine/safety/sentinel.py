@@ -79,6 +79,12 @@ _SAFE_TOOLS = {
     "desktop.pointer",
     "video.extract_transcript",
     "video.save_report",
+    "computer.open_url",
+    "computer.click",
+    "computer.click_text",
+    "computer.type",
+    "computer.scroll",
+    "computer.screenshot",
 }
 
 
@@ -133,7 +139,7 @@ class SentinelPolicy:
                 target_summary=str(resolved),
             )
 
-        if tool_name == "shell.run":
+        if tool_name in ("shell.run", "computer.run_terminal"):
             cmd = str(args.get("command") or "").strip()
             for pat in _DANGEROUS_SHELL_PATTERNS:
                 if pat.search(cmd):

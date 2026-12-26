@@ -81,10 +81,10 @@ function sendToEngine(message) {
 
 function createMainWindow() {
   mainWindow = new BrowserWindow({
-    width: 1080,
-    height: 760,
-    minWidth: 760,
-    minHeight: 540,
+    width: 1360,
+    height: 780,
+    minWidth: 900,
+    minHeight: 560,
     backgroundColor: "#0b1020",
     title: "Openskill Agent",
     webPreferences: {
@@ -123,7 +123,7 @@ function createOverlayWindow() {
   overlayWindow.loadFile(path.join(__dirname, "..", "renderer", "overlay.html"));
 }
 
-ipcMain.handle("engine:sendChat", (_ev, { session_id, text, prefer_local, agent_id }) => {
+ipcMain.handle("engine:sendChat", (_ev, { session_id, text, prefer_local, agent_id, voice_mode }) => {
   sendToEngine({
     type: "chat.send",
     session_id: session_id || "",
@@ -131,6 +131,7 @@ ipcMain.handle("engine:sendChat", (_ev, { session_id, text, prefer_local, agent_
       text: String(text || ""),
       prefer_local: Boolean(prefer_local),
       agent_id: String(agent_id || "default"),
+      voice_mode: Boolean(voice_mode),
     },
   });
   return { ok: true };

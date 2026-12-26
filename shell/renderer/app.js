@@ -2,6 +2,7 @@ const messagesEl = document.getElementById("messages");
 const chatForm = document.getElementById("chatForm");
 const promptInput = document.getElementById("promptInput");
 const offlineToggle = document.getElementById("offlineToggle");
+const voiceToggle = document.getElementById("voiceToggle");
 const debugToolsToggle = document.getElementById("debugToolsToggle");
 const brainStatus = document.getElementById("brainStatus");
 const liveBar = document.getElementById("liveBar");
@@ -9,6 +10,113 @@ const liveText = document.getElementById("liveText");
 const agentSelect = document.getElementById("agentSelect");
 const agentDesc = document.getElementById("agentDesc");
 const topbarTitle = document.querySelector(".topbar-title");
+const micBtn = document.getElementById("micBtn");
+const computerToggleBtn = document.getElementById("computerToggleBtn");
+const closeComputerBtn = document.getElementById("closeComputerBtn");
+const computerPane = document.getElementById("computerPane");
+const computerImg = document.getElementById("computerImg");
+const computerPlaceholder = document.getElementById("computerPlaceholder");
+const computerUrl = document.getElementById("computerUrl");
+const computerAction = document.getElementById("computerAction");
+const computerCursor = document.getElementById("computerCursor");
+const computerTerminal = document.getElementById("computerTerminal");
+
+let activeAudio = null;
+let termStarted = false;
+
+function stopVoice() {
+  if (activeAudio) {
+    try {
+      activeAudio.pause();
+      activeAudio.currentTime = 0;
+    } catch {}
+    activeAudio = null;
+  }
+  if ("speechSynthesis" in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {}
+  }
+}
+
+function playHumanVoice(payload) {
+  if (!voiceToggle || !voiceToggle.checked) return;
+  stopVoice();
+  if (payload.audio) {
+    activeAudio = new Audio(payload.audio);
+    activeAudio.play().catch(() => {});
+    return;
+  }
+  if (payload.text && "speechSynthesis" in window) {
+    const utter = new SpeechSynthesisUtterance(payload.text);
+    const voices = window.speechSynthesis.getVoices();
+    const eng = voices.find((v) => /en/i.test(v.lang) && /natural|google|samantha|aria/i.test(v.name))
+      || voices.find((v) => /en/i.test(v.lang));
+    if (eng) utter.voice = eng;
+    utter.rate = 1.0;
+    window.speechSynthesis.speak(utter);
+  }
+}
+
+if (computerToggleBtn && computerPane) {
+  computerToggleBtn.addEventListener("click", () => {
+    computerPane.classList.toggle("hidden");
+  });
+}
+if (closeComputerBtn && computerPane) {
+  closeComputerBtn.addEventListener("click", () => {
+    computerPane.classList.add("hidden");
+  });
+}
+
+if (micBtn) {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null;
+  let listening = false;
+  micBtn.addEventListener("click", () => {
+    stopVoice();
+    if (!SpeechRec) {
+      addBubble("tool", "Voice dictation is unavailable in this environment — type your message or enable system speech.");
+      return;
+    }
+    if (listening && recognition) {
+      recognition.stop();
+      return;
+    }
+    recognition = new SpeechRec();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    listening = true;
+    micBtn.classList.add("listening");
+    micBtn.textContent = "...";
+    setLiveStatus("Listening to you...");
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript || "";
+      if (transcript) {
+        promptInput.value = transcript;
+        chatForm.requestSubmit();
+      }
+    };
+    recognition.onerror = () => {
+      setLiveStatus("");
+    };
+    recognition.onend = () => {
+      listening = false;
+      micBtn.classList.remove("listening");
+      micBtn.textContent = "Mic";
+      setLiveStatus("");
+    };
+    try {
+      recognition.start();
+    } catch {
+      listening = false;
+      micBtn.classList.remove("listening");
+      micBtn.textContent = "Mic";
+      setLiveStatus("");
+    }
+  });
+}
 
 const agentMetaMap = new Map([
   ["default", { name: "Openskill Agent (All-in-One)", description: "General AI partner with all skills" }],
@@ -165,6 +273,7 @@ denyBtn.addEventListener("click", () => closeApproval("deny"));
 allowBtn.addEventListener("click", () => closeApproval("allow"));
 
 stopBtn.addEventListener("click", () => {
+  stopVoice();
   window.myagent.cancel(sessionId);
   addBubble("tool", "[Emergency Stop requested]");
 });
@@ -183,6 +292,7 @@ promptInput.addEventListener("keydown", (e) => {
 
 chatForm.addEventListener("submit", async (e) => {
   e.preventDefault();
+  stopVoice();
   const text = promptInput.value.trim();
   if (!text) return;
   promptInput.value = "";
@@ -194,6 +304,7 @@ chatForm.addEventListener("submit", async (e) => {
     text,
     prefer_local: offlineToggle.checked,
     agent_id: agentSelect ? agentSelect.value : "default",
+    voice_mode: voiceToggle ? voiceToggle.checked : false,
   });
 });
 
@@ -238,6 +349,42 @@ window.myagent.onEvent((ev) => {
   } else if (ev.type === "token") {
     setLiveStatus("");
     addBubble("assistant", p.delta || "");
+  } else if (ev.type === "voice.audio") {
+    playHumanVoice(p);
+  } else if (ev.type === "computer.frame") {
+    if (computerPane) computerPane.classList.remove("hidden");
+    if (p.image && computerImg) {
+      computerImg.src = p.image;
+      computerImg.classList.remove("hidden");
+      if (computerPlaceholder) computerPlaceholder.classList.add("hidden");
+    }
+    if (computerUrl && p.url) computerUrl.textContent = p.url;
+    if (computerAction && p.action) {
+      computerAction.textContent = p.action;
+      setLiveStatus(`Agent Computer: ${p.action}`);
+    }
+    if (computerCursor) {
+      if (p.cursor && typeof p.cursor.x === "number" && typeof p.cursor.y === "number") {
+        const w = p.width || 1280;
+        const h = p.height || 720;
+        computerCursor.style.left = `${(p.cursor.x / w) * 100}%`;
+        computerCursor.style.top = `${(p.cursor.y / h) * 100}%`;
+        computerCursor.classList.remove("hidden");
+      } else {
+        computerCursor.classList.add("hidden");
+      }
+    }
+  } else if (ev.type === "computer.terminal") {
+    if (computerPane) computerPane.classList.remove("hidden");
+    if (computerTerminal) {
+      if (!termStarted) {
+        computerTerminal.textContent = "";
+        termStarted = true;
+      }
+      const line = `$ ${p.command || ""}\n${p.output || ""}\n`;
+      computerTerminal.textContent += line;
+      computerTerminal.scrollTop = computerTerminal.scrollHeight;
+    }
   } else if (ev.type === "done") {
     setLiveStatus("");
   } else if (ev.type === "error") {

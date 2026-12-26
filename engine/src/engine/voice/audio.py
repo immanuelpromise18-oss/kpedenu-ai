@@ -3,10 +3,42 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import io
+import json
+import re
 import shutil
+import urllib.request
+import wave
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+
+def pcm_to_wav_data_url(pcm_bytes: bytes, sample_rate: int = 24000) -> str:
+    """Wrap raw 16-bit signed LE mono PCM bytes into a playable WAV data URL."""
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(pcm_bytes)
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return f"data:audio/wav;base64,{b64}"
+
+
+def clean_for_speech(text: str, max_chars: int = 700) -> str:
+    """Strip markdown syntax so spoken replies sound natural instead of reading punctuation."""
+    s = text.strip()
+    s = re.sub(r"```[\s\S]*?```", " I put the code in the chat for you. ", s)
+    s = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", s)
+    s = re.sub(r"`([^`]+)`", r"\1", s)
+    s = re.sub(r"[*_#~>|]+", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    if len(s) > max_chars:
+        cut = s[:max_chars].rsplit(".", 1)[0]
+        s = (cut + ".") if len(cut) > 120 else s[:max_chars].rsplit(" ", 1)[0] + "..."
+    return s
 
 
 @dataclass
@@ -102,3 +134,61 @@ class LocalVoiceEngine:
 
         text = await asyncio.to_thread(_run)
         return {"ok": True, "backend": "faster-whisper", "text": text}
+
+    async def synthesize_human_audio(
+        self,
+        text: str,
+        api_key: str,
+        voice_name: str = "Kore",
+        timeout_s: float = 25.0,
+    ) -> dict[str, Any]:
+        """Generate natural human-sounding speech via Gemini neural TTS (24 kHz WAV data URL)."""
+        key = api_key.strip()
+        if not key:
+            return {"ok": False, "error": "No API key configured for neural TTS."}
+        spoken = clean_for_speech(text)
+        if not spoken:
+            return {"ok": False, "error": "Empty text"}
+
+        def _request_tts() -> str:
+            url = (
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"gemini-2.5-flash-preview-tts:generateContent?key={key}"
+            )
+            body = json.dumps(
+                {
+                    "contents": [{"parts": [{"text": spoken}]}],
+                    "generationConfig": {
+                        "responseModalities": ["AUDIO"],
+                        "speechConfig": {
+                            "voiceConfig": {
+                                "prebuiltVoiceConfig": {"voiceName": voice_name}
+                            }
+                        },
+                    },
+                }
+            ).encode("utf-8")
+            req = urllib.request.Request(
+                url,
+                data=body,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            parts = data["candidates"][0]["content"]["parts"]
+            b64_pcm = parts[0]["inlineData"]["data"]
+            pcm_bytes = base64.b64decode(b64_pcm)
+            return pcm_to_wav_data_url(pcm_bytes, sample_rate=24000)
+
+        try:
+            data_url = await asyncio.to_thread(_request_tts)
+            return {
+                "ok": True,
+                "audio": data_url,
+                "text": spoken,
+                "voice": voice_name,
+                "backend": "gemini-neural-tts",
+            }
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "text": spoken, "error": str(exc)}

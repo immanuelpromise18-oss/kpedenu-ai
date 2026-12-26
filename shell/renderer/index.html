@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' data: blob:;" />
   <title>Openskill Agent</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -27,6 +27,10 @@
 
       <div class="panel">
         <label class="toggle-row">
+          <input type="checkbox" id="voiceToggle" checked />
+          <span>Human Voice (Speak Replies)</span>
+        </label>
+        <label class="toggle-row">
           <input type="checkbox" id="offlineToggle" />
           <span>Offline Mode (Local Ollama)</span>
         </label>
@@ -47,7 +51,10 @@
     <main class="chat-area">
       <header class="topbar">
         <div class="topbar-title">Workspace Session</div>
-        <button id="stopBtn" class="btn danger">Stop</button>
+        <div class="topbar-actions">
+          <button type="button" id="computerToggleBtn" class="btn secondary">Agent Computer</button>
+          <button id="stopBtn" class="btn danger">Stop</button>
+        </div>
       </header>
 
       <section id="messages" class="messages">
@@ -69,9 +76,30 @@
 
       <form id="chatForm" class="composer">
         <textarea id="promptInput" rows="2" placeholder="Ask Openskill Agent to plan, code, design, research, or run tools..."></textarea>
+        <button type="button" id="micBtn" class="btn secondary" title="Speak to agent">Mic</button>
         <button type="submit" class="btn primary">Send</button>
       </form>
     </main>
+
+    <!-- Dedicated Live Watch-Mode Agent Computer Split Pane -->
+    <section id="computerPane" class="computer-pane hidden" aria-label="Agent Computer Live Monitor">
+      <div class="computer-header">
+        <div class="computer-title-group">
+          <span class="live-pill"><span class="live-dot"></span>LIVE</span>
+          <strong>Agent Computer</strong>
+          <span id="computerAction" class="computer-action">Standby</span>
+        </div>
+        <button type="button" id="closeComputerBtn" class="btn secondary btn-sm" title="Hide Agent Computer">&times;</button>
+      </div>
+      <div id="computerUrl" class="computer-url">about:blank</div>
+      <div class="computer-screen">
+        <img id="computerImg" alt="Agent Computer Live Screen" class="hidden" />
+        <div id="computerPlaceholder" class="computer-placeholder">Agent Computer ready — ask any specialist to browse, research, or run commands to watch them work live here.</div>
+        <div id="computerCursor" class="computer-cursor hidden"></div>
+      </div>
+      <div class="computer-term-header">Agent Computer Terminal</div>
+      <pre id="computerTerminal" class="computer-terminal">$ Waiting for agent commands...</pre>
+    </section>
   </div>
 
   <!-- Sentinel Approval Modal (default focus always on Deny) -->
