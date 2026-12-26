@@ -27,6 +27,7 @@ class AgentLoop:
         skills: SkillRegistry,
         tools: ToolRegistry,
         sentinel: SentinelPolicy,
+        desktop_status_fn: Callable[[], dict[str, Any]] | None = None,
     ) -> None:
         self.config = config
         self.router = router
@@ -34,6 +35,7 @@ class AgentLoop:
         self.skills = skills
         self.tools = tools
         self.sentinel = sentinel
+        self._desktop_status_fn = desktop_status_fn
         self._cancel_flag = False
 
     def cancel(self) -> None:
@@ -63,6 +65,26 @@ class AgentLoop:
             f"## Active Project Workspace\n"
             f"Working folder: {self.config.workspace_dir}\n"
             "Save project files inside this folder unless the user specifies another path."
+        )
+        desktop_state = "NOT CONNECTED YET (calling desktop.see_screen will prompt GNOME 'Allow Remote Interaction' + Share)"
+        if self._desktop_status_fn is not None:
+            try:
+                ds = self._desktop_status_fn() or {}
+                if ds.get("connected"):
+                    mon = ds.get("monitor") or {}
+                    desktop_state = f"CONNECTED ({mon.get('width', '?')}x{mon.get('height', '?')} live Wayland screen & input ready)"
+            except Exception:  # noqa: BLE001
+                pass
+        parts.append(
+            "## Real Laptop Control vs Agent Computer (TOP PRIORITY)\n"
+            f"- **Live Laptop Desktop status:** {desktop_state}\n"
+            "- When the user asks to **open a real app on their laptop** (FL Studio 2026, SoundCraft, ArtCraft, OBS, Chrome, etc.), "
+            "**make sounds/MIDIs/mixing like a real person**, or **watch you work live**:\n"
+            "  1) **NEVER build fake HTML pages or raw `math.sin` beep-boop WAV scripts!**\n"
+            "  2) For music/MIDI work, generate real multi-track Standard MIDI Files (`.mid`) via `music.create_midi`, "
+            "launch the real DAW (`desktop.open_app`), inspect its real screen (`desktop.see_screen`), and visibly operate it "
+            "with `desktop.click`, `desktop.drag` (faders, knobs, Piano Roll notes), `desktop.type`, `desktop.press_keys`, `desktop.scroll`, and `desktop.wait`!\n"
+            "  3) Always verify each major step with `desktop.see_screen`. If GNOME screen-sharing is declined/timed out, tell the user clearly to click **Live Desktop** (top right), enable **Allow Remote Interaction**, and click **Share**."
         )
         parts.append(
             "## Human Voice & Agent Computer\n"

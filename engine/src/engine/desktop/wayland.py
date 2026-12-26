@@ -238,6 +238,10 @@ class WaylandPortalClient:
         self.monitor: dict[str, int] | None = None
         self._connected = False
 
+    @property
+    def is_connected(self) -> bool:
+        return bool(self._connected and self._proc is not None and self._proc.returncode is None and self.monitor)
+
     def _get_restore_token(self) -> str:
         if self._memory is not None and hasattr(self._memory, "get_state"):
             return str(self._memory.get_state("wayland_restore_token", "") or "")
@@ -426,6 +430,42 @@ class WaylandPortalClient:
         try:
             await self._send_cmd({"op": "scroll", "steps": int(steps)}, timeout_s=10.0)
             return {"ok": True, "steps": int(steps)}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+
+    async def drag(
+        self,
+        x1: int,
+        y1: int,
+        x2: int,
+        y2: int,
+        button: str = "left",
+        steps: int = 10,
+    ) -> dict[str, Any]:
+        conn = await self.ensure_connected()
+        if not conn.get("ok"):
+            return conn
+        if await self.check_takeover():
+            return {"ok": False, "paused": True, "error": "Paused because you moved the mouse or pressed a key."}
+        try:
+            await self._send_cmd(
+                {
+                    "op": "drag",
+                    "x1": int(x1),
+                    "y1": int(y1),
+                    "x2": int(x2),
+                    "y2": int(y2),
+                    "button": str(button or "left"),
+                    "steps": int(steps or 10),
+                },
+                timeout_s=15.0,
+            )
+            return {
+                "ok": True,
+                "from": [int(x1), int(y1)],
+                "to": [int(x2), int(y2)],
+                "button": button,
+            }
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "error": str(exc)}
 

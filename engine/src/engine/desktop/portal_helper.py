@@ -549,6 +549,26 @@ class Desktop:
             for state in (1, 0):
                 self.notify("NotifyPointerButton", "(oa{sv}iu)", button, state)
 
+    def drag(self, message: dict) -> None:
+        x1, y1 = int(message["x1"]), int(message["y1"])
+        x2, y2 = int(message["x2"]), int(message["y2"])
+        button = BUTTONS.get(str(message.get("button") or "left"), BUTTONS["left"])
+        steps = max(4, min(int(message.get("steps") or 10), 30))
+        if self._inside((x1, y1)):
+            self.move((x1, y1))
+            time.sleep(0.03)
+        self.notify("NotifyPointerButton", "(oa{sv}iu)", button, 1)
+        try:
+            for i in range(1, steps + 1):
+                t = i / float(steps)
+                cx = round(x1 + (x2 - x1) * t)
+                cy = round(y1 + (y2 - y1) * t)
+                if self._inside((cx, cy)):
+                    self.move((cx, cy))
+                time.sleep(0.015)
+        finally:
+            self.notify("NotifyPointerButton", "(oa{sv}iu)", button, 0)
+
     def scroll(self, message: dict) -> None:
         self.notify("NotifyPointerAxisDiscrete", "(oa{sv}ui)", 0, int(message.get("steps") or 3))
 
@@ -582,7 +602,7 @@ class Desktop:
         self.press({"keys": [SHIFT, INSERT]})
 
 
-COMMANDS = ("frame", "pointer", "settle", "move", "click", "scroll", "press", "type", "paste")
+COMMANDS = ("frame", "pointer", "settle", "move", "click", "drag", "scroll", "press", "type", "paste")
 
 
 def main() -> None:

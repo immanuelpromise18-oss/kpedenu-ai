@@ -523,6 +523,12 @@ textarea:focus { outline: none; }
   border-color: transparent;
   box-shadow: 0 0 14px rgba(91, 140, 255, 0.7);
 }
+.btn.desktop-connected {
+  background: rgba(34, 197, 94, 0.16);
+  color: #86efac;
+  border-color: rgba(34, 197, 94, 0.5);
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.25);
+}
 
 /* Uploaded Files & Attachment Chips */
 .panel-header-row {

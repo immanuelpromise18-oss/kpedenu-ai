@@ -57,6 +57,7 @@ from engine.tools import ToolRegistry, register_builtin_tools
 from engine.tools.computer_tools import register_computer_tools
 from engine.tools.data_tools import register_data_tools
 from engine.tools.hands_and_factory import register_hands_and_factory_tools
+from engine.tools.music_tools import register_music_tools
 from engine.tools.research_tools import register_research_tools
 from engine.tools.video_learner import register_video_learner_tools
 from engine.tools.voice_and_scheduler import register_voice_and_scheduler_tools
@@ -80,7 +81,18 @@ async def serve_stdio() -> None:
 
     sentinel = SentinelPolicy(config.workspace_dir)
     router = ModelRouter(config.providers)
-    loop = AgentLoop(config, router, memory, skills, tools, sentinel)
+    loop = AgentLoop(
+        config,
+        router,
+        memory,
+        skills,
+        tools,
+        sentinel,
+        desktop_status_fn=lambda: {
+            "connected": wayland_client.is_connected,
+            "monitor": wayland_client.monitor,
+        },
+    )
 
     active_project: dict[str, Any] | None = None
     active_workspace = config.workspace_dir
@@ -149,6 +161,7 @@ async def serve_stdio() -> None:
     register_research_tools(tools)
     register_computer_tools(tools, computer, workspace_getter=lambda: active_workspace)
     register_data_tools(tools, computer=computer, workspace_getter=lambda: active_workspace, repo_root=config.repo_root)
+    register_music_tools(tools, workspace_getter=lambda: active_workspace)
 
     reader = asyncio.StreamReader(limit=16 * 1024 * 1024)
     protocol = asyncio.StreamReaderProtocol(reader)
@@ -182,6 +195,32 @@ async def serve_stdio() -> None:
                     await emit(Event("status", ev.session_id, {"reloaded": True, "agents": factory.list_agents()}))
                 elif ev.type == "computer.user_command":
                     asyncio.create_task(computer.run_terminal(str(ev.payload.get("command", ""))))
+                elif ev.type == "desktop.connect":
+                    async def _do_connect_desktop() -> None:
+                        res = await wayland_client.ensure_connected()
+                        if res.get("ok"):
+                            await emit(Event("desktop.status", "", {"connected": True, "monitor": res.get("monitor")}))
+                            shot = await wayland_client.capture_screen()
+                            if shot.get("ok") and shot.get("data_url"):
+                                await emit(
+                                    Event(
+                                        "computer.frame",
+                                        "",
+                                        {
+                                            "image": shot["data_url"],
+                                            "url": "Live Laptop Desktop",
+                                            "title": "Your Real Desktop",
+                                            "action": "Live Desktop connected",
+                                            "cursor": None,
+                                            "width": int(shot.get("width") or 1280),
+                                            "height": int(shot.get("height") or 720),
+                                        },
+                                    )
+                                )
+                        else:
+                            await emit(Event("desktop.status", "", {"connected": False, "error": res.get("error", "Could not connect Live Desktop")}))
+
+                    asyncio.create_task(_do_connect_desktop())
                 elif ev.type == "voice.transcribe":
                     audio_b64 = str(ev.payload.get("audio_b64") or "")
                     mime_type = str(ev.payload.get("mime_type") or "audio/webm")

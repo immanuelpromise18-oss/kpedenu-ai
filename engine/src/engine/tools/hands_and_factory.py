@@ -367,6 +367,21 @@ def register_hands_and_factory_tools(
             await asyncio.sleep(secs)
             return json.dumps({"ok": True, "waited_s": secs})
 
+        async def desktop_drag(args: dict[str, Any]) -> str:
+            x1, y1 = int(args["x1"]), int(args["y1"])
+            x2, y2 = int(args["x2"]), int(args["y2"])
+            button = str(args.get("button") or "left")
+            steps = int(args.get("steps") or 10)
+            caption = str(args.get("caption") or f"Dragging ({x1}, {y1}) → ({x2}, {y2})")
+            await _overlay(x1, y1, f"Openskill Agent · {caption}")
+            res = await wayland_client.drag(x1, y1, x2, y2, button=button, steps=steps)
+            if res.get("ok"):
+                await _overlay(x2, y2, f"Openskill Agent · {caption}", pulse=True)
+                await asyncio.sleep(0.35)
+                shot = await wayland_client.capture_screen()
+                await _stream_desktop_frame(shot, caption, cursor=(x2, y2))
+            return json.dumps(res, indent=2)
+
         for spec in (
             ToolSpec(
                 "desktop.see_screen",
@@ -445,6 +460,24 @@ def register_hands_and_factory_tools(
                     },
                 },
                 desktop_wait,
+            ),
+            ToolSpec(
+                "desktop.drag",
+                "Click and smoothly drag the real OS mouse from (x1, y1) to (x2, y2) — ideal for moving DAW mixer faders, turning knobs, dragging MIDI notes in Piano Roll, or moving sliders.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "x1": {"type": "integer"},
+                        "y1": {"type": "integer"},
+                        "x2": {"type": "integer"},
+                        "y2": {"type": "integer"},
+                        "button": {"type": "string"},
+                        "steps": {"type": "integer"},
+                        "caption": {"type": "string"},
+                    },
+                    "required": ["x1", "y1", "x2", "y2"],
+                },
+                desktop_drag,
             ),
         ):
             registry.register(spec)

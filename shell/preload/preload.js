@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("myagent", {
   reloadAgents: () => ipcRenderer.invoke("engine:reload"),
   runUserCommand: (command) => ipcRenderer.invoke("computer:runUserCommand", { command }),
   transcribeAudio: (payload) => ipcRenderer.invoke("voice:transcribe", payload),
+  connectLiveDesktop: () => ipcRenderer.invoke("desktop:connect"),
   getDefaultProjectsRoot: () => ipcRenderer.invoke("projects:defaultRoot"),
   pickFolder: () => ipcRenderer.invoke("projects:pickFolder"),
   createProjectFolder: (payload) => ipcRenderer.invoke("projects:createFolder", payload),

@@ -21,6 +21,8 @@
         "computer.frame",
         "computer.terminal",
         "computer.user_command",
+        "desktop.connect",
+        "desktop.status",
         "project.get_state",
         "project.create",
         "project.open",

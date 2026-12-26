@@ -30,6 +30,8 @@ const topbarTitle = document.querySelector(".topbar-title");
 const specialistCountPill = document.getElementById("specialistCountPill");
 const micBtn = document.getElementById("micBtn");
 const micLabel = document.getElementById("micLabel");
+const connectDesktopBtn = document.getElementById("connectDesktopBtn");
+const connectDesktopLabel = document.getElementById("connectDesktopLabel");
 const computerToggleBtn = document.getElementById("computerToggleBtn");
 const closeComputerBtn = document.getElementById("closeComputerBtn");
 const computerPane = document.getElementById("computerPane");
@@ -395,6 +397,14 @@ if (computerToggleBtn && computerPane) {
 if (closeComputerBtn && computerPane) {
   closeComputerBtn.addEventListener("click", () => {
     computerPane.classList.add("hidden");
+  });
+}
+if (connectDesktopBtn) {
+  connectDesktopBtn.addEventListener("click", async () => {
+    if (!window.myagent.connectLiveDesktop) return;
+    setLiveStatus("Approve 'Allow Remote Interaction' + Share in the GNOME popup...");
+    if (connectDesktopLabel) connectDesktopLabel.textContent = "Connecting...";
+    await window.myagent.connectLiveDesktop();
   });
 }
 if (toggleTermBtn && computerTermCard) {
@@ -865,10 +875,12 @@ window.myagent.onEvent((ev) => {
       }
       else if (p.tool === "desktop.see_screen") label = "Looking at your live screen...";
       else if (p.tool === "desktop.click") label = (p.args && p.args.caption) || "Clicking on your desktop...";
+      else if (p.tool === "desktop.drag") label = (p.args && p.args.caption) || "Dragging control on your desktop...";
       else if (p.tool === "desktop.type") label = "Typing in your active app...";
       else if (p.tool === "desktop.press_keys") label = "Pressing keyboard shortcut...";
       else if (p.tool === "desktop.scroll") label = "Scrolling on your desktop...";
       else if (p.tool === "desktop.wait") label = (p.args && p.args.reason) || "Waiting for app to load...";
+      else if (p.tool === "music.create_midi") label = "Creating real multi-track MIDI file...";
       else if (p.tool === "data.profile") label = "Profiling dataset statistics...";
       else if (p.tool === "data.analyze") label = "Running data aggregation and analysis...";
       else if (p.tool === "data.clean_export") label = "Cleaning and exporting spreadsheet...";
@@ -891,6 +903,18 @@ window.myagent.onEvent((ev) => {
   } else if (ev.type === "token") {
     setLiveStatus("");
     addBubble("assistant", p.delta || "");
+  } else if (ev.type === "desktop.status") {
+    setLiveStatus("");
+    if (p.connected) {
+      if (connectDesktopBtn) connectDesktopBtn.classList.add("desktop-connected");
+      if (connectDesktopLabel) connectDesktopLabel.textContent = "Desktop Live ✓";
+      const mon = p.monitor || {};
+      addBubble("tool", `Live Desktop connected (${mon.width || "?"}x${mon.height || "?"}). Openskill Agent can now see and operate your real apps!`);
+    } else {
+      if (connectDesktopBtn) connectDesktopBtn.classList.remove("desktop-connected");
+      if (connectDesktopLabel) connectDesktopLabel.textContent = "Live Desktop";
+      addBubble("tool", `[desktop] ${p.error || "Could not connect Live Desktop."}`);
+    }
   } else if (ev.type === "voice.audio") {
     playHumanVoice(p);
   } else if (ev.type === "voice.transcript") {

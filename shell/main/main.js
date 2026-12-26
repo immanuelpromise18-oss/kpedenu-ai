@@ -319,6 +319,11 @@ ipcMain.handle("voice:transcribe", (_ev, { audio_b64, mime_type }) => {
   return { ok: true };
 });
 
+ipcMain.handle("desktop:connect", () => {
+  sendToEngine({ type: "desktop.connect", session_id: "", payload: {} });
+  return { ok: true };
+});
+
 app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
     callback(permission === "media" || permission === "audioCapture");
