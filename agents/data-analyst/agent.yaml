@@ -6,6 +6,10 @@ model:
   online_model: auto
   offline_model: qwen2.5-coder:7b
 tools:
+  - data.profile
+  - data.analyze
+  - data.clean_export
+  - data.dashboard
   - fs.read
   - fs.write
   - fs.list

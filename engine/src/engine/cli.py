@@ -18,6 +18,7 @@ from engine.scheduler import JobScheduler
 from engine.skills import SkillRegistry
 from engine.tools import ToolRegistry, register_builtin_tools
 from engine.tools.computer_tools import register_computer_tools
+from engine.tools.data_tools import register_data_tools
 from engine.tools.hands_and_factory import register_hands_and_factory_tools
 from engine.tools.research_tools import register_research_tools
 from engine.tools.video_learner import register_video_learner_tools
@@ -38,6 +39,7 @@ async def run_cli(prefer_local: bool = False) -> None:
     register_video_learner_tools(tools, config.workspace_dir, memory)
     register_research_tools(tools)
     register_computer_tools(tools, computer)
+    register_data_tools(tools, computer=computer, workspace_getter=lambda: config.workspace_dir, repo_root=config.repo_root)
     sentinel = SentinelPolicy(config.workspace_dir)
     router = ModelRouter(config.providers)
     loop = AgentLoop(config, router, memory, skills, tools, sentinel)

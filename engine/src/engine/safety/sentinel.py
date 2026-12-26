@@ -142,6 +142,10 @@ _SAFE_TOOLS = {
     "places.find_contacts",
     "web.fetch",
     "web.search_wiki",
+    "data.profile",
+    "data.analyze",
+    "data.clean_export",
+    "data.dashboard",
 }
 
 
