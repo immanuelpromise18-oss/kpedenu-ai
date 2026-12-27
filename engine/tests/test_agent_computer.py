@@ -202,7 +202,7 @@ class TestAgentComputerAndVoice(unittest.TestCase):
             payload = json.loads(req.data.decode("utf-8"))
             captured_prompts.append(payload["contents"][0]["parts"][0]["text"])
             captured_mimes.append(payload["contents"][0]["parts"][1]["inlineData"]["mimeType"])
-            return _FakeResp("Hello Openskill")
+            return _FakeResp("Hello Kpedenu")
 
         fake_b64 = base64.b64encode(b"fake-audio-bytes").decode("ascii")
         with patch("urllib.request.urlopen", side_effect=fake_speech):
@@ -214,7 +214,7 @@ class TestAgentComputerAndVoice(unittest.TestCase):
                 )
             )
         self.assertTrue(res["ok"])
-        self.assertEqual(res["text"], "Hello Openskill")
+        self.assertEqual(res["text"], "Hello Kpedenu")
         self.assertFalse(res["silent"])
         self.assertEqual(captured_mimes, ["audio/webm"])
         self.assertIn("ONLY English", captured_prompts[0])

@@ -1,4 +1,4 @@
-"""Tests for Openskill Agent v1.0.2 cross-platform release (PWA, Android Capacitor, CI)."""
+"""Tests for Kpedenu AI v1.0.2 cross-platform release (PWA, Android Capacitor, CI)."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ def test_v102_version_consistency_and_mobile_files() -> None:
     assert "v1.0.2" in (REPO_ROOT / "shell" / "renderer" / "index.html").read_text(encoding="utf-8")
 
     cap_cfg = json.loads((REPO_ROOT / "mobile" / "capacitor.config.json").read_text(encoding="utf-8"))
-    assert cap_cfg["appId"] == "com.openskill.agent"
+    assert cap_cfg["appId"] == "com.kpedenu.ai"
     assert cap_cfg["webDir"] == "www"
     assert cap_cfg["android"]["allowMixedContent"] is True
 
@@ -32,7 +32,7 @@ def test_v102_version_consistency_and_mobile_files() -> None:
         assert f'id: "{ag["id"]}"' in mobile_js, f"Missing specialist in mobile app: {ag['id']}"
 
     workflow = (REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-    for expected in ("ubuntu-latest", "windows-latest", "macos-latest", "build-android", "publish-release", "OpenskillAgent-v1.0.2-android.apk"):
+    for expected in ("ubuntu-latest", "windows-latest", "macos-latest", "build-android", "publish-release", "KpedenuAI-v1.0.2-android.apk"):
         assert expected in workflow
 
 
@@ -75,7 +75,7 @@ def test_pwa_assets_cors_voice_and_upload(tmp_path: Path) -> None:
 
         # Public PWA assets require NO auth token
         st_m, h_m, body_m = await _raw(f"GET /manifest.json HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n")
-        assert st_m == 200 and json.loads(body_m)["name"] == "Openskill Agent"
+        assert st_m == 200 and json.loads(body_m)["name"] == "Kpedenu AI"
         assert "Access-Control-Allow-Origin: *" in h_m
 
         st_i, _, body_i = await _raw(f"GET /icon.svg HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n")
@@ -94,7 +94,7 @@ def test_pwa_assets_cors_voice_and_upload(tmp_path: Path) -> None:
         ).encode("utf-8")
         st_up, _, body_up = await _raw(
             f"POST /api/upload HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
-            f"X-Openskill-Token: tok_v102\r\nContent-Type: application/json\r\n"
+            f"X-Kpedenu-Token: tok_v102\r\nContent-Type: application/json\r\n"
             f"Content-Length: {len(up_payload)}\r\nConnection: close\r\n\r\n",
             up_payload,
         )
@@ -107,7 +107,7 @@ def test_pwa_assets_cors_voice_and_upload(tmp_path: Path) -> None:
         v_payload = json.dumps({"audio_b64": base64.b64encode(b"AUD").decode("ascii"), "mime_type": "audio/webm"}).encode("utf-8")
         st_v, _, body_v = await _raw(
             f"POST /api/voice HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
-            f"X-Openskill-Token: tok_v102\r\nContent-Type: application/json\r\n"
+            f"X-Kpedenu-Token: tok_v102\r\nContent-Type: application/json\r\n"
             f"Content-Length: {len(v_payload)}\r\nConnection: close\r\n\r\n",
             v_payload,
         )

@@ -218,7 +218,7 @@ def write_midi_file(
     mpqn = int(round(60_000_000 / tempo_bpm))
 
     tempo_events: list[tuple[int, bytes]] = [
-        (0, _track_name(title.strip() or "Openskill Track")),
+        (0, _track_name(title.strip() or "Kpedenu Track")),
         (0, bytes([0xFF, 0x51, 0x03]) + mpqn.to_bytes(3, "big")),
         (0, bytes([0xFF, 0x58, 0x04, 4, 2, 24, 8])),  # 4/4 time
     ]
@@ -330,7 +330,7 @@ def register_music_tools(
             )
 
         if emit_overlay is not None:
-            await emit_overlay(Event("overlay.update", "", {"caption": f"Openskill Agent · Opening {daw_label}..."}))
+            await emit_overlay(Event("overlay.update", "", {"caption": f"Kpedenu AI · Opening {daw_label}..."}))
 
         subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         await asyncio.sleep(3.5)

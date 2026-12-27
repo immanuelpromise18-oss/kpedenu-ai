@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Openskill Agent — Offline-First AI Studio (28 Specialists, Desktop &amp; Android)</title>
+  <title>Kpedenu AI — Offline-First AI Studio (28 Specialists, Desktop &amp; Android)</title>
   <meta
     name="description"
-    content="Openskill Agent v1.0.2 is an offline-first AI studio with 28 specialists, 29 skills, live Agent Computer, Telegram & WhatsApp phone control, silent background updates, and custom Openskill-1.7B local weights."
+    content="Kpedenu AI v1.0.2 is an offline-first AI studio with 28 specialists, 29 skills, live Agent Computer, Telegram & WhatsApp phone control, silent background updates, and custom Kpedenu-1.7B local weights."
   />
-  <meta property="og:title" content="Openskill Agent — Offline-First AI Studio" />
-  <meta property="og:description" content="28 AI specialists, real desktop control, phone remote via QR, custom Openskill-1.7B model, and zero-interruption updates on Windows, macOS, Linux & Android." />
+  <meta property="og:title" content="Kpedenu AI — Offline-First AI Studio" />
+  <meta property="og:description" content="28 AI specialists, real desktop control, phone remote via QR, custom Kpedenu-1.7B model, and zero-interruption updates on Windows, macOS, Linux & Android." />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="stylesheet" href="styles.css" />
@@ -21,22 +21,22 @@
   <header class="site-header">
     <div class="container nav-inner">
       <a href="#top" class="brand">
-        <img src="assets/logo.svg" alt="Openskill Agent logo" class="brand-logo" />
-        <span class="brand-name">Openskill Agent</span>
+        <img src="assets/logo.svg" alt="Kpedenu AI logo" class="brand-logo" />
+        <span class="brand-name">Kpedenu AI</span>
         <span class="version-pill">v1.0.2</span>
       </a>
 
       <nav class="nav-links" id="navLinks" aria-label="Primary navigation">
         <a href="#features">Features</a>
         <a href="#specialists">28 Specialists</a>
-        <a href="#custom-model">Openskill-1.7B</a>
+        <a href="#custom-model">Kpedenu-1.7B</a>
         <a href="#downloads">Downloads</a>
         <a href="#faq">FAQ</a>
         <a href="https://github.com/immanuelpromise18-oss/openskill-agent" target="_blank" rel="noopener noreferrer" class="nav-github">GitHub</a>
       </nav>
 
       <div class="nav-actions">
-        <a href="#downloads" class="btn btn-primary btn-sm">Download Free</a>
+        <a href="#downloads" data-open-download="smart" class="btn btn-primary btn-sm">Download Free</a>
         <button type="button" id="menuToggle" class="menu-toggle" aria-label="Toggle menu" aria-expanded="false">
           <span></span><span></span><span></span>
         </button>
@@ -62,7 +62,7 @@
         </p>
 
         <div class="hero-cta-row">
-          <a id="smartDownloadBtn" href="#downloads" class="btn btn-primary btn-lg">
+          <a id="smartDownloadBtn" href="#downloads" data-open-download="smart" class="btn btn-primary btn-lg">
             Download v1.0.2 Free
           </a>
           <a href="#specialists" class="btn btn-secondary btn-lg">
@@ -76,7 +76,7 @@
       </div>
 
       <!-- Interactive 4-Tab Studio Preview -->
-      <div class="studio-shell" aria-label="Interactive Openskill Agent studio preview">
+      <div class="studio-shell" aria-label="Interactive Kpedenu AI studio preview">
         <div class="studio-windowbar">
           <div class="win-dots"><span></span><span></span><span></span></div>
           <div class="studio-tabs" role="tablist">
@@ -186,7 +186,7 @@
       <div class="metric"><strong>29</strong><span>Pro Skill Playbooks</span></div>
       <div class="metric"><strong>100%</strong><span>Offline-First Ready</span></div>
       <div class="metric"><strong>4</strong><span>Desktop &amp; Mobile OS</span></div>
-      <div class="metric"><strong>1.1 GB</strong><span>Openskill-1.7B Q4</span></div>
+      <div class="metric"><strong>1.1 GB</strong><span>Kpedenu-1.7B Q4</span></div>
       <div class="metric"><strong>0</strong><span>Forced Restarts</span></div>
     </section>
 
@@ -279,14 +279,14 @@
     <section id="custom-model" class="section container">
       <div class="section-head">
         <span class="section-tag">Own Your Weights</span>
-        <h2>Train Your Own <code>Openskill-1.7B</code> Model for Free</h2>
+        <h2>Train Your Own <code>Kpedenu-1.7B</code> Model for Free</h2>
         <p>Built on Apache-2.0 <strong>Qwen3</strong> weights with Unsloth + QLoRA on a free Google Colab T4 GPU. Export directly to GGUF and run offline with zero API keys.</p>
       </div>
 
       <div class="model-grid">
         <div class="model-card featured">
           <div class="model-badge">Recommended First</div>
-          <h3>Openskill-1.7B</h3>
+          <h3>Kpedenu-1.7B</h3>
           <div class="model-size">~1.1 GB <span>Q4_K_M GGUF</span></div>
           <ul>
             <li>Base: <code>unsloth/Qwen3-1.7B-unsloth-bnb-4bit</code> (Apache-2.0)</li>
@@ -297,7 +297,7 @@
         </div>
         <div class="model-card">
           <div class="model-badge muted">Desktop Pro</div>
-          <h3>Openskill-4B</h3>
+          <h3>Kpedenu-4B</h3>
           <div class="model-size">~2.5 GB <span>Q4_K_M GGUF</span></div>
           <ul>
             <li>Base: <code>unsloth/Qwen3-4B-unsloth-bnb-4bit</code> (Apache-2.0)</li>
@@ -323,7 +323,7 @@
           <span class="step-num">2</span>
           <div>
             <strong>Run free Colab T4 notebook</strong>
-            <p>Open <code>training/Openskill_1_7B_Colab_FineTune.ipynb</code> in Google Colab, select <strong>T4 GPU</strong>, and click <strong>Run All</strong> to export <code>openskill-1.7b-q4_k_m.gguf</code>.</p>
+            <p>Open <code>training/Kpedenu_1_7B_Colab_FineTune.ipynb</code> in Google Colab, select <strong>T4 GPU</strong>, and click <strong>Run All</strong> to export <code>kpedenu-1.7b-q4_k_m.gguf</code>.</p>
           </div>
         </div>
         <div class="step-item">
@@ -331,8 +331,8 @@
           <div>
             <strong>Install into Built-In Brain (or Ollama) in 1 command</strong>
             <div class="code-copy-row">
-              <code>python3 training/install_gguf.py ~/Downloads/openskill-1.7b-q4_k_m.gguf</code>
-              <button type="button" class="copy-btn" data-copy="python3 training/install_gguf.py ~/Downloads/openskill-1.7b-q4_k_m.gguf">Copy</button>
+              <code>python3 training/install_gguf.py ~/Downloads/kpedenu-1.7b-q4_k_m.gguf</code>
+              <button type="button" class="copy-btn" data-copy="python3 training/install_gguf.py ~/Downloads/kpedenu-1.7b-q4_k_m.gguf">Copy</button>
             </div>
           </div>
         </div>
@@ -401,15 +401,15 @@
     <!-- Comparison Table -->
     <section class="section container">
       <div class="section-head">
-        <span class="section-tag">Why Openskill</span>
-        <h2>Openskill Agent vs Cloud-Only Chatbots</h2>
+        <span class="section-tag">Why Kpedenu</span>
+        <h2>Kpedenu AI vs Cloud-Only Chatbots</h2>
       </div>
       <div class="table-wrap">
         <table class="compare-table">
           <thead>
             <tr>
               <th>Capability</th>
-              <th class="highlight-col">Openskill Agent v1.0.2</th>
+              <th class="highlight-col">Kpedenu AI v1.0.2</th>
               <th>Cloud-Only AI Chatbots</th>
             </tr>
           </thead>
@@ -418,7 +418,7 @@
             <tr><td>28 specialists + 29 local skills</td><td class="highlight-col yes">Included locally</td><td class="no">Prompt copying</td></tr>
             <tr><td>Controls real desktop apps &amp; DAWs</td><td class="highlight-col yes">Live screen &amp; app guides</td><td class="no">Text only</td></tr>
             <tr><td>Telegram / WhatsApp / Offline QR control</td><td class="highlight-col yes">Built in</td><td class="no">Requires third-party bots</td></tr>
-            <tr><td>Train your own custom weights free</td><td class="highlight-col yes">Openskill-1.7B / 4B pipeline</td><td class="no">Locked proprietary model</td></tr>
+            <tr><td>Train your own custom weights free</td><td class="highlight-col yes">Kpedenu-1.7B / 4B pipeline</td><td class="no">Locked proprietary model</td></tr>
             <tr><td>Silent non-interrupting updates</td><td class="highlight-col yes">Staged in background, apply when idle</td><td class="no">Forced page reloads</td></tr>
           </tbody>
         </table>
@@ -434,15 +434,15 @@
       <div class="faq-list">
         <details class="faq-item" open>
           <summary>Do I need Ollama or a paid API key to start?</summary>
-          <p>No. Openskill Agent starts with the Built-In Brain (<code>llama-server</code> + local GGUF on port <code>11435</code>). You can optionally add Ollama, OmniRoute, or any OpenAI-compatible API key later.</p>
+          <p>No. Kpedenu AI starts with the Built-In Brain (<code>llama-server</code> + local GGUF on port <code>11435</code>). You can optionally add Ollama, OmniRoute, or any OpenAI-compatible API key later.</p>
         </details>
         <details class="faq-item">
           <summary>Will updates interrupt me while I am working or chatting?</summary>
-          <p>Never. Updates download silently in the background into <code>~/.openskill-agent/updates/</code>. If an agent task is running, clicking apply queues it until the task finishes—or simply applies cleanly on your next restart.</p>
+          <p>Never. Updates download silently in the background into <code>~/.kpedenu-ai/updates/</code>. If an agent task is running, clicking apply queues it until the task finishes—or simply applies cleanly on your next restart.</p>
         </details>
         <details class="faq-item">
-          <summary>Can I train Openskill-1.7B without an NVIDIA GPU?</summary>
-          <p>Yes. Generate the dataset locally on any CPU laptop with <code>python3 training/generate_dataset.py</code>, then run <code>training/Openskill_1_7B_Colab_FineTune.ipynb</code> on a free Google Colab T4 GPU to export your quantized <code>.gguf</code> model.</p>
+          <summary>Can I train Kpedenu-1.7B without an NVIDIA GPU?</summary>
+          <p>Yes. Generate the dataset locally on any CPU laptop with <code>python3 training/generate_dataset.py</code>, then run <code>training/Kpedenu_1_7B_Colab_FineTune.ipynb</code> on a free Google Colab T4 GPU to export your quantized <code>.gguf</code> model.</p>
         </details>
         <details class="faq-item">
           <summary>How does phone control stay secure?</summary>
@@ -456,12 +456,12 @@
     <div class="container footer-inner">
       <div class="brand">
         <img src="assets/logo.svg" alt="" class="brand-logo sm" />
-        <span><strong>Openskill Agent</strong> · v1.0.2</span>
+        <span><strong>Kpedenu AI</strong> · v1.0.2</span>
       </div>
       <div class="footer-links">
         <a href="#features">Features</a>
         <a href="#specialists">Specialists</a>
-        <a href="#custom-model">Openskill-1.7B</a>
+        <a href="#custom-model">Kpedenu-1.7B</a>
         <a href="#downloads">Downloads</a>
         <a href="https://github.com/immanuelpromise18-oss/openskill-agent" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
@@ -469,31 +469,84 @@
     </div>
   </footer>
 
-  <!-- Interactive Per-OS Download & Quick-Install Modal -->
+  <!-- Pre-Download Registration Gate & Per-OS Download Modal -->
   <div id="downloadModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="downloadModalTitle">
     <div class="modal-card">
       <div class="modal-header">
         <div>
-          <span class="modal-eyebrow" id="downloadModalOsLabel">Openskill Agent v1.0.2</span>
-          <h3 id="downloadModalTitle">Quick Install</h3>
+          <span class="modal-eyebrow" id="downloadModalOsLabel">Kpedenu AI v1.0.2</span>
+          <h3 id="downloadModalTitle">Get Kpedenu AI Free</h3>
         </div>
         <button type="button" id="downloadModalClose" class="modal-close" aria-label="Close modal">&times;</button>
       </div>
-      <div class="modal-notice">
-        Prebuilt installers publish automatically on GitHub Releases after running <code>git push -u origin main --tags</code>. Use the ready command below right now:
+
+      <!-- Step 1: Newsletter / Pre-Download Registration Form -->
+      <div id="leadGateStep">
+        <p class="lead-intro">
+          Enter your details to unlock your free <strong>Kpedenu AI</strong> download and receive release updates &amp; newsletters.
+        </p>
+        <form id="leadForm" class="lead-form" novalidate>
+          <div class="lead-field">
+            <label for="leadName">Full Name</label>
+            <input id="leadName" name="name" type="text" class="lead-input" required minlength="2" autocomplete="name" placeholder="e.g. Kwame Mensah" />
+          </div>
+          <div class="lead-field">
+            <label for="leadLocation">Location</label>
+            <input id="leadLocation" name="location" type="text" class="lead-input" required minlength="2" placeholder="City, Country (e.g. Accra, Ghana)" />
+          </div>
+          <div class="lead-field">
+            <label for="leadEmail">Email Address</label>
+            <input id="leadEmail" name="email" type="email" class="lead-input" required autocomplete="email" placeholder="you@example.com" />
+          </div>
+          <div class="lead-field">
+            <label for="leadPhone">Phone / WhatsApp</label>
+            <input id="leadPhone" name="phone" type="tel" class="lead-input" required minlength="7" autocomplete="tel" placeholder="+233 24 000 0000" />
+          </div>
+          <div class="lead-field">
+            <label for="leadDeviceModel">Device Model <span class="lead-label-hint">(auto-detected for security)</span></label>
+            <input id="leadDeviceModel" name="device_model" type="text" class="lead-input" required minlength="2" placeholder="e.g. Samsung Galaxy S24 / iPhone 15 / Windows PC" />
+          </div>
+          <label class="lead-check-row" for="leadNewsletter">
+            <input id="leadNewsletter" name="newsletter" type="checkbox" checked />
+            <span>Send me Kpedenu AI newsletters, new releases, and tips</span>
+          </label>
+          <p class="lead-security-note">Your device model is recorded strictly for download security and version compatibility.</p>
+          <div id="leadFormError" class="lead-error hidden" role="alert"></div>
+          <button type="submit" id="leadSubmitBtn" class="btn btn-primary btn-block">Unlock &amp; Download Free &rarr;</button>
+        </form>
       </div>
-      <div class="modal-block">
-        <span class="modal-label" id="downloadModalCmdLabel">Run / Build Command</span>
-        <div class="code-copy-row">
-          <code id="downloadModalCmd"></code>
-          <button type="button" class="copy-btn" id="downloadModalCopyBtn">Copy</button>
+
+      <!-- Step 2: Unlocked Download -->
+      <div id="downloadUnlockedStep" class="hidden">
+        <div class="lead-welcome-banner">
+          <span id="leadWelcomeBanner">Welcome! Your download is unlocked.</span>
+          <button type="button" id="editLeadBtn" class="lead-edit-btn">Change details</button>
         </div>
-      </div>
-      <p class="modal-note" id="downloadModalNote"></p>
-      <div class="modal-footer">
-        <a href="https://github.com/immanuelpromise18-oss/openskill-agent" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Open GitHub Repo</a>
-        <a href="https://github.com/immanuelpromise18-oss/openskill-agent/releases" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Check Releases</a>
-        <button type="button" id="downloadModalDoneBtn" class="btn btn-secondary btn-sm">Close</button>
+
+        <div id="directDownloadWrap" class="hidden">
+          <a id="directDownloadLink" href="#" class="btn btn-primary btn-block" download>Download Now</a>
+        </div>
+
+        <div id="openMobilePwaWrap" class="hidden">
+          <a id="openMobilePwaBtn" href="../mobile/www/" class="btn btn-secondary btn-block">Open Mobile Web App (Install PWA Now)</a>
+        </div>
+
+        <div id="releasePendingNotice" class="modal-notice">
+          Prebuilt installers publish automatically on GitHub Releases after running <code>git push -u origin main --tags</code>. Use the ready command below right now:
+        </div>
+        <div class="modal-block">
+          <span class="modal-label" id="downloadModalCmdLabel">Run / Build Command</span>
+          <div class="code-copy-row">
+            <code id="downloadModalCmd"></code>
+            <button type="button" class="copy-btn" id="downloadModalCopyBtn">Copy</button>
+          </div>
+        </div>
+        <p class="modal-note" id="downloadModalNote"></p>
+        <div class="modal-footer">
+          <a href="https://github.com/immanuelpromise18-oss/openskill-agent" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Open GitHub Repo</a>
+          <a href="https://github.com/immanuelpromise18-oss/openskill-agent/releases" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Check Releases</a>
+          <button type="button" id="downloadModalDoneBtn" class="btn btn-secondary btn-sm">Close</button>
+        </div>
       </div>
     </div>
   </div>

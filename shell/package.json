@@ -1,7 +1,7 @@
 {
-  "name": "openskill-agent-shell",
+  "name": "kpedenu-ai-shell",
   "version": "1.0.2",
-  "description": "Openskill Agent cross-platform Electron desktop shell",
+  "description": "Kpedenu AI cross-platform Electron desktop shell",
   "main": "main/main.js",
   "scripts": {
     "start": "electron .",
@@ -14,8 +14,8 @@
     "electron-builder": "^26.0.0"
   },
   "build": {
-    "appId": "com.openskill.agent",
-    "productName": "Openskill Agent",
+    "appId": "com.kpedenu.ai",
+    "productName": "Kpedenu AI",
     "asar": true,
     "files": [
       "main/**/*",
@@ -31,7 +31,8 @@
     ],
     "linux": {
       "target": ["AppImage", "deb"],
-      "category": "Utility"
+      "category": "Utility",
+      "icon": "renderer/icon.png"
     },
     "win": {
       "target": ["nsis"]

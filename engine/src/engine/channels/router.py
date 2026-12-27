@@ -196,7 +196,7 @@ class ChannelRouter:
                 if self.config_store.pair_peer(channel, pid, candidate_code):
                     self.pending_requests.pop((channel, pid), None)
                     reply = (
-                        "Paired with Openskill Agent!\n"
+                        "Paired with Kpedenu AI!\n"
                         "You can now chat, send voice notes, photos, files, or /screen.\n"
                         "Send /help for commands."
                     )
@@ -227,7 +227,7 @@ class ChannelRouter:
                     pass
             reply = (
                 "Waiting for approval on your laptop!\n"
-                "Open Openskill Agent -> Duet Hub -> Phone (TG / WA) and click 'Allow This Phone' "
+                "Open Kpedenu AI -> Duet Hub -> Phone (TG / WA) and click 'Allow This Phone' "
                 "(or reply /pair <6-digit-code>)."
             )
             await send_fn(reply)
@@ -244,7 +244,7 @@ class ChannelRouter:
         if low in ("/help", "/start"):
             active_id = self.config_store.get(channel).get("active_agent_id", "default")
             reply = (
-                f"Openskill Agent Remote Control (active: {active_id})\n"
+                f"Kpedenu AI Remote Control (active: {active_id})\n"
                 "/agents — list all specialist agents\n"
                 "/agent <id> — switch specialist (e.g. /agent team-lead)\n"
                 "/briefing — get today's Duet briefing\n"
@@ -341,7 +341,7 @@ class ChannelRouter:
 
         if low == "/stop":
             self.cancel_fn()
-            reply = "Emergency Stop sent to Openskill Agent."
+            reply = "Emergency Stop sent to Kpedenu AI."
             await send_fn(reply)
             return reply
 

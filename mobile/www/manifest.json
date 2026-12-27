@@ -1,11 +1,11 @@
 {
-  "name": "Openskill Agent",
-  "short_name": "Openskill",
-  "description": "Openskill Agent v1.0.2 — 28 Specialist AI Agents on Android, Windows, macOS & Linux",
+  "name": "Kpedenu AI",
+  "short_name": "Kpedenu",
+  "description": "Kpedenu AI v1.0.2 — 28 Specialist AI Agents on Android, Windows, macOS & Linux",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#070b14",
-  "theme_color": "#0b1020",
+  "background_color": "#080a10",
+  "theme_color": "#080a10",
   "icons": [
     {
       "src": "./icon.svg",

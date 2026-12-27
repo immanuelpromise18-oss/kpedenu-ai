@@ -114,7 +114,7 @@ class AgentLoop:
             "- **Draft-First Inbox:** Whenever preparing an email, client outreach message, WhatsApp/SMS reply, calendar invite, or social media post, call `draft.create(channel, recipient, subject, body, priority)` so the user can review, edit, and approve it inside **Duet Hub → Drafts Inbox**. NEVER claim a draft was sent.\n"
             "- **Scheduled Briefings:** When asked for recurring daily/hourly checks or briefings, call `job.create(name, schedule, prompt)` using `daily HH:MM` (e.g. `daily 07:30`) or `every Nh` / `every Nm`.\n\n"
             "## Phone Remote Control (Telegram & WhatsApp)\n"
-            "- Openskill Agent **HAS built-in Telegram & WhatsApp phone remote control** inside **Duet Hub → Phone (TG / WA)**. **NEVER** claim Telegram or WhatsApp is missing or unsupported!\n"
+            "- Kpedenu AI **HAS built-in Telegram & WhatsApp phone remote control** inside **Duet Hub → Phone (TG / WA)**. **NEVER** claim Telegram or WhatsApp is missing or unsupported!\n"
             "- Whenever the user asks to connect their phone on Telegram or WhatsApp (or check pairing status), ALWAYS call `channels.status` and `channels.open_setup(channel='telegram' | 'whatsapp')` to pop open the setup panel live on screen, give them their exact **6-digit pairing code**, and walk them through the 3 short steps (if they paste a BotFather token directly in chat, call `channels.connect_telegram(bot_token=...)`).\n"
             "- Use `channels.send_phone_message(channel, text)` only to message an already-paired phone."
         )

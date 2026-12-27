@@ -16,18 +16,18 @@ test("compareVersions compares semver with or without v prefix", () => {
 
 test("selectAssetForPlatform picks the right installer for each OS", () => {
   const assets = [
-    { name: "Openskill-Agent-1.0.3.deb", browser_download_url: "https://example.com/a.deb" },
-    { name: "Openskill-Agent-1.0.3.AppImage", browser_download_url: "https://example.com/a.AppImage" },
-    { name: "Openskill-Agent-Setup-1.0.3.exe", browser_download_url: "https://example.com/a.exe" },
-    { name: "Openskill-Agent-1.0.3.dmg", browser_download_url: "https://example.com/a.dmg" },
+    { name: "Kpedenu-AI-1.0.3.deb", browser_download_url: "https://example.com/a.deb" },
+    { name: "Kpedenu-AI-1.0.3.AppImage", browser_download_url: "https://example.com/a.AppImage" },
+    { name: "Kpedenu-AI-Setup-1.0.3.exe", browser_download_url: "https://example.com/a.exe" },
+    { name: "Kpedenu-AI-1.0.3.dmg", browser_download_url: "https://example.com/a.dmg" },
   ];
-  assert.equal(selectAssetForPlatform(assets, "linux").name, "Openskill-Agent-1.0.3.AppImage");
-  assert.equal(selectAssetForPlatform(assets, "win32").name, "Openskill-Agent-Setup-1.0.3.exe");
-  assert.equal(selectAssetForPlatform(assets, "darwin").name, "Openskill-Agent-1.0.3.dmg");
+  assert.equal(selectAssetForPlatform(assets, "linux").name, "Kpedenu-AI-1.0.3.AppImage");
+  assert.equal(selectAssetForPlatform(assets, "win32").name, "Kpedenu-AI-Setup-1.0.3.exe");
+  assert.equal(selectAssetForPlatform(assets, "darwin").name, "Kpedenu-AI-1.0.3.dmg");
 });
 
 test("checkForUpdates fails silently when offline", async () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "openskill-upd-offline-"));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "kpedenu-upd-offline-"));
   const updater = new AppUpdater({
     currentVersion: "1.0.2",
     updatesDir: tmpDir,
@@ -42,8 +42,8 @@ test("checkForUpdates fails silently when offline", async () => {
 });
 
 test("downloads update silently in background and defers apply while user is busy", async () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "openskill-upd-mock-"));
-  const dummyBytes = Buffer.from("#!/bin/sh\necho openskill-1.0.3\n");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "kpedenu-upd-mock-"));
+  const dummyBytes = Buffer.from("#!/bin/sh\necho kpedenu-1.0.3\n");
   let server;
   try {
     server = http.createServer((req, res) => {
@@ -57,15 +57,15 @@ test("downloads update silently in background and defers apply while user is bus
             body: "Silent updates and faster startup.",
             assets: [
               {
-                name: "Openskill-Agent-1.0.3.AppImage",
-                browser_download_url: `http://127.0.0.1:${port}/Openskill-Agent-1.0.3.AppImage`,
+                name: "Kpedenu-AI-1.0.3.AppImage",
+                browser_download_url: `http://127.0.0.1:${port}/Kpedenu-AI-1.0.3.AppImage`,
               },
             ],
           })
         );
         return;
       }
-      if (req.url === "/Openskill-Agent-1.0.3.AppImage") {
+      if (req.url === "/Kpedenu-AI-1.0.3.AppImage") {
         res.writeHead(200, {
           "Content-Type": "application/octet-stream",
           "Content-Length": String(dummyBytes.length),

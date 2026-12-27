@@ -1,7 +1,7 @@
 """Built-in Embedded Brain manager (llama.cpp llama-server + free open-weight GGUF model).
 
 Works with ZERO Ollama and ZERO API keys:
-1. Checks bundled `resources/models/*.gguf` (for offline installers) or `~/.openskill-agent/models/*.gguf`.
+1. Checks bundled `resources/models/*.gguf` (for offline installers) or `~/.kpedenu-ai/models/*.gguf`.
 2. Can download a compact (<1.2 GB) open-weight GGUF model on first run (no login/key required).
 3. Launches `llama-server` on 127.0.0.1:11435/v1 (OpenAI-compatible) with lean 4K CPU context.
 """
@@ -36,7 +36,11 @@ class EmbeddedBrainManager:
     def __init__(self, repo_root: Path, port: int = 11435) -> None:
         self.repo_root = repo_root.resolve()
         self.port = port
-        self.models_dir = Path(os.environ.get("OPENSKILL_MODELS_DIR", str(Path.home() / ".openskill-agent" / "models")))
+        self.models_dir = Path(
+            os.environ.get("KPEDENU_MODELS_DIR")
+            or os.environ.get("OPENSKILL_MODELS_DIR")
+            or str(Path.home() / ".kpedenu-ai" / "models")
+        )
         self.bundled_models_dir = self.repo_root / "resources" / "models"
         self.bundled_bin_dir = self.repo_root / "resources" / "bin"
         self._proc: asyncio.subprocess.Process | None = None
@@ -58,8 +62,11 @@ class EmbeddedBrainManager:
             if directory.is_dir():
                 ggufs = sorted(directory.glob("*.gguf"))
                 if ggufs:
-                    custom = [p for p in ggufs if p.name.lower().startswith("openskill")]
-                    return custom[0] if custom else ggufs[0]
+                    custom = [p for p in ggufs if p.name.lower().startswith("kpedenu")]
+                    if custom:
+                        return custom[0]
+                    legacy = [p for p in ggufs if p.name.lower().startswith("openskill")]
+                    return legacy[0] if legacy else ggufs[0]
         return None
 
     def status(self) -> EmbeddedBrainStatus:

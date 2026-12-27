@@ -3,7 +3,7 @@
 Drives Chromium directly via its official `--remote-debugging-pipe` Chrome DevTools
 Protocol transport (FD 3/4, null-terminated JSON) with zero external driver dependencies.
 Streams live 1280x720 JPEG frames, cursor position, URL bar, action captions, and
-terminal output into the Openskill Agent Watch-Mode Split Screen without ever touching
+terminal output into the Kpedenu AI Watch-Mode Split Screen without ever touching
 or stealing the user's personal mouse or keyboard.
 """
 

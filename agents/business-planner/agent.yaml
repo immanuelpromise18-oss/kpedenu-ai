@@ -1,5 +1,5 @@
 id: business-planner
-name: "Business & Launch Planner"
+name: "Business Planner"
 description: "Builds practical business plans, 3-tier offers, pricing, launch checklists, and 30/60/90-day roadmaps."
 model:
   provider: auto

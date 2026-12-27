@@ -1,6 +1,6 @@
 """Universal Desktop App Mastery tools (self-learning app guides + online/offline research).
 
-Allows Openskill Agent to understand what ANY installed application is, recall its UI
+Allows Kpedenu AI to understand what ANY installed application is, recall its UI
 layout, panels, plugins, and keyboard shortcuts, research unfamiliar software when
 online, and save learned guides under `memory/app_guides/` for permanent offline reuse.
 """
@@ -226,7 +226,7 @@ def register_app_knowledge_tools(registry: ToolRegistry, memory_dir: Path) -> No
 
         doc = (
             f"# {app_name}\n\n"
-            f"## Summary\n{summary or 'Desktop application guide learned by Openskill Agent.'}\n\n"
+            f"## Summary\n{summary or 'Desktop application guide learned by Kpedenu AI.'}\n\n"
             f"## UI Layout & Panels\n{ui_layout or '(Inspect live with desktop.see_screen and refine.)'}\n\n"
             f"## Key Keyboard Shortcuts\n{shortcuts or '(Add verified shortcuts here.)'}\n\n"
             f"## Common Workflows\n{workflows or '(Add step-by-step workflows here.)'}\n\n"
@@ -246,7 +246,7 @@ def register_app_knowledge_tools(registry: ToolRegistry, memory_dir: Path) -> No
     for spec in (
         ToolSpec(
             "app.get_guide",
-            "Load Openskill Agent's saved UI layout, panels, keyboard shortcuts, and workflows for any desktop application (e.g., FL Studio 2026, SoundCraft, OBS Studio, Blender, GIMP, Chrome) before operating it.",
+            "Load Kpedenu AI's saved UI layout, panels, keyboard shortcuts, and workflows for any desktop application (e.g., FL Studio 2026, SoundCraft, OBS Studio, Blender, GIMP, Chrome) before operating it.",
             {
                 "type": "object",
                 "properties": {
@@ -271,7 +271,7 @@ def register_app_knowledge_tools(registry: ToolRegistry, memory_dir: Path) -> No
         ),
         ToolSpec(
             "app.save_guide",
-            "Save or update a permanent Markdown guide for any desktop application in memory/app_guides/ so Openskill Agent remembers how to use it like an expert even offline.",
+            "Save or update a permanent Markdown guide for any desktop application in memory/app_guides/ so Kpedenu AI remembers how to use it like an expert even offline.",
             {
                 "type": "object",
                 "properties": {

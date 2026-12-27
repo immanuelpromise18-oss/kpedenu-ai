@@ -64,7 +64,7 @@ class StdioMCPClient:
             {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {},
-                "clientInfo": {"name": "openskill-agent", "version": "0.1.0"},
+                "clientInfo": {"name": "kpedenu-ai", "version": "0.1.0"},
             },
         )
 

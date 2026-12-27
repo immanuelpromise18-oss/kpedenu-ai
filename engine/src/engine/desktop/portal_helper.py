@@ -1,6 +1,6 @@
 """Zero-root GNOME Wayland screen capture and input helper via xdg-desktop-portal.
 
-Adapted from OpenSky's MIT-licensed `app/gnome-portal.py` for Openskill Agent.
+Adapted from OpenSky's MIT-licensed `app/gnome-portal.py` for Kpedenu AI.
 Speaks JSON-lines over stdin/stdout (replies containing "bytes" are followed by
 that many raw BGRA bytes). Requires no root, no uinput/ydotool, and no GNOME
 Shell extension — GNOME displays a native consent prompt and top-bar indicator.
@@ -243,7 +243,7 @@ class Desktop:
 
     def request(self, interface: str, method: str, signature: str, args, options, done, fail) -> None:  # noqa: ANN001
         self.count += 1
-        token = f"openskill{os.getpid()}_{self.count}"
+        token = f"kpedenu{os.getpid()}_{self.count}"
         sender = self.bus.get_unique_name()[1:].replace(".", "_")
         path = f"{PATH}/request/{sender}/{token}"
 
@@ -372,7 +372,7 @@ class Desktop:
             "CreateSession",
             "(a{sv})",
             (),
-            {"session_handle_token": V("s", f"openskill{os.getpid()}")},
+            {"session_handle_token": V("s", f"kpedenu{os.getpid()}")},
             created,
             fail,
         )

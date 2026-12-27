@@ -75,7 +75,7 @@ class TestM5AndM7(unittest.TestCase):
         self.assertEqual(jobs[0]["id"], jid)
 
         brief = self.scheduler.generate_briefing()
-        self.assertIn("Openskill Agent — Daily Briefing", brief)
+        self.assertIn("Kpedenu AI — Daily Briefing", brief)
         self.assertIn("Generate Scene 4", brief)
         self.assertIn("Evening Catch-Up", brief)
 

@@ -23,24 +23,45 @@ TranscribeFn = Callable[[str, str], Awaitable[dict[str, Any]]]
 _MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 _SAFE_NAME_RE = re.compile(r"[^a-zA-Z0-9._-]+")
 
-_ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+_ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#5b8cff"/>
-      <stop offset="55%" stop-color="#7c5cff"/>
-      <stop offset="100%" stop-color="#38bdf8"/>
+    <linearGradient id="kp-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#131c38" />
+      <stop offset="100%" stop-color="#080c1a" />
+    </linearGradient>
+    <linearGradient id="kp-rim" x1="2" y1="2" x2="62" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="50%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+    <linearGradient id="kp-gold" x1="16" y1="15" x2="24" y2="49" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fde68a" />
+      <stop offset="55%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="kp-arm-top" x1="45" y1="18" x2="29" y2="33" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#818cf8" />
+    </linearGradient>
+    <linearGradient id="kp-arm-bot" x1="29" y1="31" x2="45" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#059669" />
     </linearGradient>
   </defs>
-  <rect width="192" height="192" rx="44" fill="#0b1020"/>
-  <rect x="14" y="14" width="164" height="164" rx="34" fill="url(#g)" opacity="0.22"/>
-  <path d="M96 30l16 44a16 16 0 0 0 10 10l44 16-44 16a16 16 0 0 0-10 10l-16 44-16-44a16 16 0 0 0-10-10L26 100l44-16a16 16 0 0 0 10-10z" fill="url(#g)"/>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#kp-bg)" stroke="url(#kp-rim)" stroke-opacity="0.6" stroke-width="2" />
+  <path d="M32 9L55 32L32 55L9 32Z" stroke="#fbbf24" stroke-opacity="0.14" stroke-width="1.2" />
+  <rect x="16.5" y="15" width="7.5" height="34" rx="3.75" fill="url(#kp-gold)" />
+  <path d="M44.5 18.5L30 32" stroke="url(#kp-arm-top)" stroke-width="7.2" stroke-linecap="round" />
+  <path d="M30 32L44.5 45.5" stroke="url(#kp-arm-bot)" stroke-width="7.2" stroke-linecap="round" />
+  <path d="M30 27.2L34.8 32L30 36.8L25.2 32Z" fill="#fffbeb" stroke="#0a0f1f" stroke-width="1.6" />
+  <circle cx="50" cy="14" r="2.6" fill="#10b981" />
 </svg>
 """
 
 _MANIFEST_JSON = json.dumps(
     {
-        "name": "Openskill Agent",
-        "short_name": "Openskill",
+        "name": "Kpedenu AI",
+        "short_name": "Kpedenu",
         "description": "Offline-First AI Studio & 28 Specialist Agents (v1.0.2)",
         "start_url": "/",
         "display": "standalone",
@@ -64,37 +85,43 @@ _MOBILE_HTML = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-  <meta name="theme-color" content="#0b1020" />
+  <meta name="theme-color" content="#080a10" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-  <title>Openskill Agent v1.0.2</title>
+  <title>Kpedenu AI v1.0.2</title>
   <style>
-    :root { --bg:#070b14; --card:#101828; --accent:#5b8cff; --text:#f1f5f9; --muted:#94a3b8; --border:rgba(148,163,184,0.2); }
+    :root { --bg:#080a10; --card:rgba(13,17,26,0.92); --gold:#f59e0b; --gold-light:#fbbf24; --gold-deep:#d97706; --text:#f3f5f9; --muted:#8b95a8; --border:rgba(255,255,255,0.1); }
     * { box-sizing: border-box; }
-    body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--text); display:flex; flex-direction:column; height:100dvh; }
-    header { padding:12px 14px; background:var(--card); border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:8px; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:radial-gradient(640px 320px at 10% -5%,rgba(245,158,11,0.09),transparent 65%),radial-gradient(600px 320px at 95% 0%,rgba(99,102,241,0.1),transparent 65%),var(--bg); color:var(--text); display:flex; flex-direction:column; height:100dvh; }
+    header { padding:calc(12px + env(safe-area-inset-top)) 14px 12px; background:var(--card); backdrop-filter:blur(16px); border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:9px; }
     .top-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-    .brand { display:flex; align-items:center; gap:8px; }
-    .brand img { width:26px; height:26px; border-radius:7px; }
-    h1 { margin:0; font-size:15px; }
-    .ver { font-size:10px; color:#bfdbfe; background:rgba(91,140,255,0.2); padding:2px 6px; border-radius:999px; font-weight:700; }
-    .badge { font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(34,197,94,0.2); color:#86efac; font-weight:700; }
-    .controls { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+    .brand { display:flex; align-items:center; gap:9px; }
+    .brand img { width:28px; height:28px; border-radius:8px; }
+    h1 { margin:0; font-size:15.5px; letter-spacing:-0.02em; }
+    .ver { font-size:10px; color:#fde68a; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.36); padding:2px 7px; border-radius:999px; font-weight:700; }
+    .badge { font-size:10.5px; padding:3px 9px; border-radius:999px; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.35); color:#6ee7b7; font-weight:700; }
+    .controls { display:flex; gap:7px; flex-wrap:wrap; align-items:center; }
     select, button, textarea { font:inherit; }
-    select { flex:1; min-width:140px; background:#04070f; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 10px; font-size:13px; }
-    .btn { background:rgba(91,140,255,0.18); color:#bfdbfe; border:1px solid rgba(91,140,255,0.4); border-radius:8px; padding:7px 10px; font-size:12px; font-weight:600; cursor:pointer; }
-    .btn.primary { background:var(--accent); color:#fff; border-color:transparent; }
-    .btn.danger { background:rgba(239,68,68,0.22); color:#fca5a5; border-color:rgba(239,68,68,0.4); }
+    select { flex:1; min-width:140px; min-height:40px; background:rgba(8,10,16,0.82); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:8px 10px; font-size:13px; }
+    .btn { min-height:40px; background:rgba(255,255,255,0.06); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:7px 11px; font-size:12.5px; font-weight:600; cursor:pointer; }
+    .btn.primary { background:linear-gradient(135deg,var(--gold-light),var(--gold-deep)); color:#090b11; font-weight:700; border-color:transparent; }
+    .btn.danger { background:rgba(239,68,68,0.14); color:#fca5a5; border-color:rgba(239,68,68,0.36); }
     .btn.rec { background:#ef4444; color:#fff; border-color:transparent; }
-    #chat { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:10px; }
-    .msg { max-width:90%; padding:10px 12px; border-radius:12px; font-size:14px; line-height:1.45; white-space:pre-wrap; word-break:break-word; }
-    .msg.user { align-self:flex-end; background:var(--accent); color:#fff; }
-    .msg.assistant { align-self:flex-start; background:var(--card); border:1px solid var(--border); }
-    .msg.system { align-self:center; font-size:12px; color:var(--muted); background:rgba(148,163,184,0.08); text-align:center; }
-    .draft-card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:6px; font-size:13px; }
-    footer { padding:10px; background:var(--card); border-top:1px solid var(--border); display:flex; gap:6px; align-items:flex-end; }
-    textarea { flex:1; background:#04070f; color:var(--text); border:1px solid var(--border); border-radius:10px; padding:9px 10px; font-size:14px; resize:none; max-height:110px; }
+    #chat { flex:1; width:100%; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:10px; }
+    .msg { max-width:90%; padding:11px 14px; border-radius:15px; font-size:14px; line-height:1.48; white-space:pre-wrap; word-break:break-word; }
+    .msg.user { align-self:flex-end; background:linear-gradient(135deg,#27325b,#1d2546); border:1px solid rgba(129,140,248,0.35); color:#f8fafc; border-bottom-right-radius:4px; }
+    .msg.assistant { align-self:flex-start; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-bottom-left-radius:4px; }
+    .msg.system { align-self:center; font-size:12px; color:#cbd5e1; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.24); text-align:center; }
+    .draft-card { background:rgba(255,255,255,0.035); border:1px solid var(--border); border-radius:12px; padding:11px; display:flex; flex-direction:column; gap:6px; font-size:13px; }
+    footer { padding:10px 12px calc(10px + env(safe-area-inset-bottom)); background:var(--card); backdrop-filter:blur(16px); border-top:1px solid var(--border); display:flex; gap:7px; align-items:flex-end; }
+    textarea { flex:1; min-height:40px; background:rgba(8,10,16,0.82); color:var(--text); border:1px solid var(--border); border-radius:11px; padding:9px 11px; font-size:14px; resize:none; max-height:110px; }
     #fileInput { display:none; }
+    @media (min-width: 768px) {
+      header { padding-left:max(20px,calc((100% - 760px)/2)); padding-right:max(20px,calc((100% - 760px)/2)); }
+      #chat { max-width:760px; margin:0 auto; padding:20px 18px; }
+      footer { padding-left:max(20px,calc((100% - 760px)/2)); padding-right:max(20px,calc((100% - 760px)/2)); }
+      .msg { max-width:78%; }
+    }
   </style>
 </head>
 <body>
@@ -102,7 +129,7 @@ _MOBILE_HTML = r"""<!DOCTYPE html>
     <div class="top-row">
       <div class="brand">
         <img src="/icon.svg" alt="" />
-        <h1>Openskill Agent</h1>
+        <h1>Kpedenu AI</h1>
         <span class="ver">v1.0.2</span>
       </div>
       <span class="badge">LIVE</span>
@@ -141,7 +168,7 @@ _MOBILE_HTML = r"""<!DOCTYPE html>
       chat.scrollTop = chat.scrollHeight;
     }
     async function api(path, method = "GET", body = null) {
-      const opts = { method, headers: { "X-Openskill-Token": TOKEN } };
+      const opts = { method, headers: { "X-Kpedenu-Token": TOKEN } };
       if (body !== null) {
         opts.headers["Content-Type"] = "application/json";
         opts.body = JSON.stringify(body);
@@ -361,7 +388,11 @@ class WebRemoteGateway:
         expected = self._secret_token
         if not expected:
             return False
-        provided = headers.get("x-openskill-token") or (query_params.get("token") or [""])[0]
+        provided = (
+            headers.get("x-kpedenu-token")
+            or headers.get("x-openskill-token")
+            or (query_params.get("token") or [""])[0]
+        )
         return bool(provided) and hmac.compare_digest(provided.strip(), expected)
 
     def _save_upload(self, raw_name: str, data: bytes) -> Path:
@@ -394,7 +425,7 @@ class WebRemoteGateway:
             f"Content-Length: {len(raw)}\r\n"
             "Access-Control-Allow-Origin: *\r\n"
             "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
-            "Access-Control-Allow-Headers: Content-Type, X-Openskill-Token\r\n"
+            "Access-Control-Allow-Headers: Content-Type, X-Kpedenu-Token, X-Openskill-Token\r\n"
             "Cache-Control: no-store\r\n"
             "Connection: close\r\n\r\n"
         ).encode("utf-8") + raw

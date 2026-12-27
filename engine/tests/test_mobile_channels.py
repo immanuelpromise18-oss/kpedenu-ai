@@ -167,7 +167,7 @@ def test_telegram_polling_and_chunking(tmp_path: Path) -> None:
     def fake_api(_token: str, method: str, payload: dict) -> dict:
         calls.append((method, payload))
         if method == "getMe":
-            return {"ok": True, "result": {"username": "openskill_test_bot"}}
+            return {"ok": True, "result": {"username": "kpedenu_test_bot"}}
         if method == "getUpdates":
             return {
                 "ok": True,
@@ -182,7 +182,7 @@ def test_telegram_polling_and_chunking(tmp_path: Path) -> None:
         store.pair_peer("telegram", "777", code)
         gw = TelegramGateway(router, api_call=fake_api)
         res = await gw.start("fake-token")
-        assert res["ok"] is True and res["bot_username"] == "openskill_test_bot"
+        assert res["ok"] is True and res["bot_username"] == "kpedenu_test_bot"
         count = await gw.poll_once(timeout_s=0)
         assert count == 1
         await asyncio.sleep(0.05)
@@ -305,7 +305,7 @@ def test_channel_tools_and_prompt_awareness(tmp_path: Path) -> None:
     def fake_tg(_token: str, method: str, payload: dict) -> dict:
         tg_calls.append((method, payload))
         if method == "getMe":
-            return {"ok": True, "result": {"username": "openskill_phone_bot"}}
+            return {"ok": True, "result": {"username": "kpedenu_phone_bot"}}
         return {"ok": True, "result": {}}
 
     async def noop_turn(channel: str, peer_id: str, agent_id: str, text: str, _cb) -> str:
@@ -338,7 +338,7 @@ def test_channel_tools_and_prompt_awareness(tmp_path: Path) -> None:
 
         async def _connect_and_send() -> None:
             conn = json.loads(await reg.get("channels.connect_telegram").handler({"bot_token": "987:TOKEN"}))
-            assert conn["ok"] is True and conn["bot_username"] == "openskill_phone_bot"
+            assert conn["ok"] is True and conn["bot_username"] == "kpedenu_phone_bot"
 
             unpaired_res = json.loads(
                 await reg.get("channels.send_phone_message").handler({"channel": "telegram", "text": "Hello"})
@@ -388,7 +388,7 @@ def test_telegram_inline_buttons_voice_upload_and_screen(tmp_path: Path) -> None
     def fake_api(_token: str, method: str, payload: dict) -> dict:
         api_calls.append((method, payload))
         if method == "getMe":
-            return {"ok": True, "result": {"username": "openskill_pro_bot"}}
+            return {"ok": True, "result": {"username": "kpedenu_pro_bot"}}
         return {"ok": True, "result": {}}
 
     def fake_download(_token: str, file_id: str) -> tuple[bytes, str]:
@@ -478,7 +478,7 @@ def test_qr_deeplink_oneclick_approve_and_web_remote(tmp_path: Path) -> None:
     def fake_tg(_token: str, method: str, payload: dict) -> dict:
         tg_calls.append((method, payload))
         if method == "getMe":
-            return {"ok": True, "result": {"username": "openskill_easy_bot"}}
+            return {"ok": True, "result": {"username": "kpedenu_easy_bot"}}
         return {"ok": True, "result": {}}
 
     async def echo_turn(channel: str, peer_id: str, agent_id: str, text: str, _cb) -> str:
@@ -501,7 +501,7 @@ def test_qr_deeplink_oneclick_approve_and_web_remote(tmp_path: Path) -> None:
 
         # Masked view includes Telegram deep-link + QR code automatically
         pub = mgr.get_public_state()
-        assert pub["telegram"]["tg_deep_link"].startswith("https://t.me/openskill_easy_bot?start=pair_")
+        assert pub["telegram"]["tg_deep_link"].startswith("https://t.me/kpedenu_easy_bot?start=pair_")
         assert pub["telegram"]["tg_qr_data_url"].startswith("data:image/png;base64,")
 
         # 2. Unpaired user taps Start -> creates pending request for 1-click laptop approve
@@ -549,17 +549,17 @@ def test_qr_deeplink_oneclick_approve_and_web_remote(tmp_path: Path) -> None:
         st_html, html_body = await _raw_http(
             f"GET /?token=sec_abc123 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
         )
-        assert st_html == 200 and "Openskill Agent" in html_body
+        assert st_html == 200 and "Kpedenu AI" in html_body
 
         st_meta, meta_body = await _raw_http(
-            f"GET /api/meta HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Openskill-Token: sec_abc123\r\nConnection: close\r\n\r\n"
+            f"GET /api/meta HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Kpedenu-Token: sec_abc123\r\nConnection: close\r\n\r\n"
         )
         assert st_meta == 200 and len(json.loads(meta_body)["agents"]) >= 28
 
         chat_payload = json.dumps({"agent_id": "team-lead", "text": "Hello Wi-Fi"}).encode("utf-8")
         st_chat, chat_body = await _raw_http(
             f"POST /api/chat HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
-            f"X-Openskill-Token: sec_abc123\r\nContent-Type: application/json\r\n"
+            f"X-Kpedenu-Token: sec_abc123\r\nContent-Type: application/json\r\n"
             f"Content-Length: {len(chat_payload)}\r\nConnection: close\r\n\r\n",
             chat_payload,
         )

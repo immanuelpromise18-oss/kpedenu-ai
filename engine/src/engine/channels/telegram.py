@@ -52,7 +52,7 @@ def _default_download_file(bot_token: str, file_id: str) -> tuple[bytes, str]:
 
 
 def _build_multipart(fields: dict[str, str], file_field: str, filename: str, content: bytes, mime_type: str) -> tuple[bytes, str]:
-    boundary = f"----OpenskillBoundary{secrets.token_hex(8)}"
+    boundary = f"----KpedenuBoundary{secrets.token_hex(8)}"
     parts: list[bytes] = []
     for k, v in fields.items():
         parts.append(

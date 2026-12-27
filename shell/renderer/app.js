@@ -603,7 +603,7 @@ if (micBtn) {
 }
 
 const agentMetaMap = new Map([
-  ["default", { name: "Openskill Agent (All-in-One)", description: "General AI partner with all skills" }],
+  ["default", { name: "Kpedenu AI (All-in-One)", description: "General AI partner with all skills" }],
 ]);
 let initialLoadPending = true;
 
@@ -612,7 +612,7 @@ function populateAgents(agents) {
   const current = agentSelect.value || "default";
   agentMetaMap.clear();
   agentMetaMap.set("default", {
-    name: "Openskill Agent (All-in-One)",
+    name: "Kpedenu AI (All-in-One)",
     description: "General AI partner with all skills",
   });
 
@@ -630,7 +630,7 @@ function populateAgents(agents) {
   agentSelect.innerHTML = "";
   const defaultOpt = document.createElement("option");
   defaultOpt.value = "default";
-  defaultOpt.textContent = "Openskill Agent (All-in-One)";
+  defaultOpt.textContent = "Kpedenu AI (All-in-One)";
   agentSelect.appendChild(defaultOpt);
 
   for (const a of sorted) {
@@ -682,7 +682,7 @@ const pickOllamaBtn = document.getElementById("pickOllamaBtn");
 const pickCloudBtn = document.getElementById("pickCloudBtn");
 
 function applyBrainChoice(choice) {
-  localStorage.setItem("openskill_brain_choice", choice);
+  localStorage.setItem("kpedenu_brain_choice", choice);
   if (welcomeCard) welcomeCard.classList.add("hidden");
   if (choice === "builtin") {
     offlineToggle.checked = true;
@@ -699,7 +699,7 @@ function applyBrainChoice(choice) {
   }
 }
 
-if (localStorage.getItem("openskill_brain_choice") && welcomeCard) {
+if ((localStorage.getItem("kpedenu_brain_choice") || localStorage.getItem("openskill_brain_choice")) && welcomeCard) {
   welcomeCard.classList.add("hidden");
 }
 if (pickBuiltinBtn) pickBuiltinBtn.addEventListener("click", () => applyBrainChoice("builtin"));
@@ -753,7 +753,7 @@ function addBubble(kind, text, opts = {}) {
     } else {
       const activeId = agentSelect ? agentSelect.value : "default";
       const meta = agentMetaMap.get(activeId);
-      sender.textContent = activeId === "default" ? "Openskill Agent" : (meta ? meta.name : activeId);
+      sender.textContent = activeId === "default" ? "Kpedenu AI" : (meta ? meta.name : activeId);
     }
     row.appendChild(sender);
   }
@@ -858,7 +858,7 @@ function openApproval(payload) {
   approvalRisk.textContent = `RISK: ${String(payload.risk || "medium").toUpperCase()}`;
   approvalTool.textContent = payload.human_title || payload.tool || "Permission Request";
   approvalReason.textContent =
-    payload.human_message || payload.reason || "Openskill Agent needs your permission to continue.";
+    payload.human_message || payload.reason || "Kpedenu AI needs your permission to continue.";
   approvalTarget.textContent = payload.target || "";
   if (approvalDetails) approvalDetails.open = false;
   approvalModal.classList.remove("hidden");
@@ -995,7 +995,7 @@ window.myagent.onEvent((ev) => {
       if (connectDesktopBtn) connectDesktopBtn.classList.add("desktop-connected");
       if (connectDesktopLabel) connectDesktopLabel.textContent = "Desktop Live ✓";
       const mon = p.monitor || {};
-      addBubble("tool", `Live Desktop connected (${mon.width || "?"}x${mon.height || "?"}). Openskill Agent can now see and operate your real apps!`);
+      addBubble("tool", `Live Desktop connected (${mon.width || "?"}x${mon.height || "?"}). Kpedenu AI can now see and operate your real apps!`);
     } else {
       if (connectDesktopBtn) connectDesktopBtn.classList.remove("desktop-connected");
       if (connectDesktopLabel) connectDesktopLabel.textContent = "Live Desktop";
@@ -1858,3 +1858,23 @@ if (window.myagent.onUpdaterState) {
 if (window.myagent.updaterGetState) {
   window.myagent.updaterGetState().then(renderUpdaterState).catch(() => {});
 }
+
+// Responsive sidebar drawer (tablet & phone viewports)
+(() => {
+  const sidebarEl = document.querySelector(".sidebar");
+  const toggleBtn = document.getElementById("sidebarToggleBtn");
+  const backdropEl = document.getElementById("sidebarBackdrop");
+  if (!sidebarEl || !toggleBtn || !backdropEl) return;
+  const closeDrawer = () => {
+    sidebarEl.classList.remove("open");
+    backdropEl.classList.add("hidden");
+  };
+  toggleBtn.addEventListener("click", () => {
+    const isOpen = sidebarEl.classList.toggle("open");
+    backdropEl.classList.toggle("hidden", !isOpen);
+  });
+  backdropEl.addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && sidebarEl.classList.contains("open")) closeDrawer();
+  });
+})();

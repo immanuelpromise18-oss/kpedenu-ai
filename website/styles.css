@@ -691,10 +691,12 @@ code {
 .modal-backdrop.hidden { display: none; }
 .modal-card {
   width: min(620px, 100%);
+  max-height: 90dvh;
+  overflow-y: auto;
   background: #0d1224;
-  border: 1px solid rgba(99, 102, 241, 0.45);
+  border: 1px solid rgba(245, 158, 11, 0.38);
   border-radius: 18px;
-  padding: 24px;
+  padding: 22px;
   box-shadow: 0 32px 80px rgba(0, 0, 0, 0.65);
   display: flex;
   flex-direction: column;
@@ -737,6 +739,77 @@ code {
 .modal-label { font-size: 12px; font-weight: 600; color: #cbd5e1; }
 .modal-note { font-size: 13px; color: var(--muted); }
 .modal-footer { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 4px; }
+
+/* Pre-download Newsletter Registration Gate */
+#downloadUnlockedStep { display: flex; flex-direction: column; gap: 12px; }
+#downloadUnlockedStep.hidden, #leadGateStep.hidden, #directDownloadWrap.hidden, #openMobilePwaWrap.hidden, .hidden { display: none; }
+.lead-intro { font-size: 13.5px; color: #cbd5e1; margin: 0 0 12px; line-height: 1.5; }
+.lead-form { display: flex; flex-direction: column; gap: 11px; }
+.lead-field { display: flex; flex-direction: column; gap: 5px; }
+.lead-field label { font-size: 12px; font-weight: 600; color: #cbd5e1; }
+.lead-label-hint { font-weight: 400; color: var(--muted); }
+.lead-security-note { font-size: 11.5px; color: var(--muted); margin: 0; line-height: 1.4; }
+.lead-input {
+  width: 100%;
+  background: rgba(7, 9, 19, 0.88);
+  color: #f3f5f9;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.lead-input::placeholder { color: #64748b; }
+.lead-input:focus {
+  outline: none;
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+}
+.lead-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #cbd5e1;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.lead-check-row input { margin-top: 2px; accent-color: #f59e0b; }
+.lead-error {
+  font-size: 12.5px;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 9px;
+  padding: 8px 11px;
+}
+.lead-welcome-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #6ee7b7;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.lead-edit-btn {
+  background: transparent;
+  border: none;
+  color: #fde68a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+.lead-edit-btn:hover { color: #fff; }
 .dl-format { font-family: var(--font-mono); font-size: 11.5px; color: #a5b4fc; }
 .dl-card p { font-size: 13px; color: var(--muted); flex: 1; margin-bottom: 8px; }
 
@@ -796,6 +869,8 @@ code {
 .footer-copy { font-size: 12.5px; color: #64748b; width: 100%; }
 
 /* Responsive */
+.brand-name, .nav-links a, .nav-cta, .nav-cta.btn { white-space: nowrap; }
+
 @media (max-width: 1024px) {
   .metrics { grid-template-columns: repeat(3, 1fr); }
   .specialists-grid, .download-grid { grid-template-columns: repeat(2, 1fr); }
@@ -804,7 +879,7 @@ code {
   .mini-spec-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .nav-links {
     display: none;
     position: absolute;
@@ -818,9 +893,28 @@ code {
   }
   .nav-links.open { display: flex; }
   .menu-toggle { display: flex; }
+  .nav-actions { flex-shrink: 0; }
+  .nav-actions .btn { padding: 8px 12px; font-size: 13px; white-space: nowrap; }
+}
+
+@media (max-width: 760px) {
   .preview-grid, .phone-preview, .duet-grid, .model-grid { grid-template-columns: 1fr; }
   .bento-grid { grid-template-columns: 1fr; }
   .bento-card.wide { grid-column: span 1; }
   .metrics { grid-template-columns: repeat(2, 1fr); }
   .specialists-grid, .download-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+  .nav-inner { gap: 8px; }
+  .nav-badge { display: none; }
+  .brand-name { font-size: 15px; }
+  .modal-card { padding: 16px; gap: 10px; border-radius: 16px; }
+  .modal-header h3 { font-size: 1.15rem; }
+  .lead-intro { font-size: 12.5px; margin-bottom: 8px; line-height: 1.4; }
+  .lead-form { gap: 8px; }
+  .lead-field { gap: 3px; }
+  .lead-input { padding: 8px 11px; }
+  .lead-check-row { font-size: 12px; }
+  .lead-security-note { font-size: 11px; }
 }

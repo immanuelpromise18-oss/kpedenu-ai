@@ -59,7 +59,7 @@ function startEngine() {
       if (event.type === "duet.proactive" && event.payload && event.payload.notify && Notification.isSupported()) {
         try {
           const note = new Notification({
-            title: String(event.payload.title || "Openskill Agent"),
+            title: String(event.payload.title || "Kpedenu AI"),
             body: String(event.payload.message || "A new proactive update is ready."),
           });
           note.on("click", () => {
@@ -128,7 +128,8 @@ function createMainWindow() {
     minWidth: 900,
     minHeight: 560,
     backgroundColor: "#0b1020",
-    title: "Openskill Agent",
+    title: "Kpedenu AI",
+    icon: path.join(__dirname, "..", "renderer", "icon.png"),
     webPreferences: {
       preload: path.join(__dirname, "..", "preload", "preload.js"),
       contextIsolation: true,
@@ -201,7 +202,7 @@ function stageUploadedFiles(filePaths) {
 
 ipcMain.handle("files:pick", async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: "Upload files for Openskill Agent",
+    title: "Upload files for Kpedenu AI",
     properties: ["openFile", "multiSelections"],
   });
   if (result.canceled || !result.filePaths.length) {
@@ -274,7 +275,7 @@ ipcMain.handle("engine:reload", () => {
 });
 
 function defaultProjectsRoot() {
-  const dir = path.join(os.homedir(), "OpenskillProjects");
+  const dir = path.join(os.homedir(), "KpedenuProjects");
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }

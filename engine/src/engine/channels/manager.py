@@ -108,7 +108,7 @@ class ChannelManager:
     async def approve_pending_peer(self, channel: str, peer_id: str) -> bool:
         ok = self.router.approve_pending(channel, peer_id)
         if ok:
-            msg = "Connected! Your phone is now paired with Openskill Agent. Send /help or any message!"
+            msg = "Connected! Your phone is now paired with Kpedenu AI. Send /help or any message!"
             try:
                 if channel == "telegram" and self.telegram.status == "connected":
                     await self.telegram.send_message(str(peer_id), msg)

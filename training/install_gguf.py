@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Install a trained Openskill GGUF model into Openskill Agent's Built-In Brain.
+"""Install a trained Kpedenu GGUF model into Kpedenu AI's Built-In Brain.
 
-Copies the `.gguf` file into `OPENSKILL_MODELS_DIR` (defaults to
-`~/.openskill-agent/models/`) so `EmbeddedBrainManager` automatically detects
-and prioritizes it on port 11435 with zero Ollama and zero API keys required.
+Copies the `.gguf` file into `KPEDENU_MODELS_DIR` (falling back to legacy
+`OPENSKILL_MODELS_DIR`, defaulting to `~/.kpedenu-ai/models/`) so
+`EmbeddedBrainManager` automatically detects and prioritizes it on port 11435
+with zero Ollama and zero API keys required.
 
 Optionally registers the model with local Ollama when `--ollama` is passed.
 """
@@ -17,16 +18,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-DEFAULT_OLLAMA_TAG = "openskill:1.7b"
+DEFAULT_OLLAMA_TAG = "kpedenu:1.7b"
 
 
 def resolve_models_dir(override: Path | None = None) -> Path:
     if override is not None:
         return override.expanduser().resolve()
-    env_dir = os.environ.get("OPENSKILL_MODELS_DIR")
+    env_dir = os.environ.get("KPEDENU_MODELS_DIR") or os.environ.get("OPENSKILL_MODELS_DIR")
     if env_dir:
         return Path(env_dir).expanduser().resolve()
-    return (Path.home() / ".openskill-agent" / "models").resolve()
+    return (Path.home() / ".kpedenu-ai" / "models").resolve()
 
 
 def validate_gguf_file(src_path: Path, allow_mock: bool = False) -> None:
@@ -63,12 +64,12 @@ def install_gguf(
         ollama_bin = shutil.which("ollama")
         if not ollama_bin:
             raise RuntimeError("Ollama CLI not found on PATH; omit --ollama to use Built-In Brain only.")
-        modelfile = dest_dir / "Modelfile.openskill.installed"
+        modelfile = dest_dir / "Modelfile.kpedenu.installed"
         modelfile.write_text(
             f"FROM {dest}\n\n"
             "PARAMETER temperature 0.4\n"
             "PARAMETER num_ctx 4096\n\n"
-            'SYSTEM """You are Openskill-1.7B, the offline-first AI partner inside Openskill Agent."""\n',
+            'SYSTEM """You are Kpedenu-1.7B, the offline-first AI partner inside Kpedenu AI."""\n',
             encoding="utf-8",
         )
         subprocess.run([ollama_bin, "create", ollama_tag, "-f", str(modelfile)], check=True)
@@ -77,11 +78,11 @@ def install_gguf(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Install a trained Openskill GGUF model locally.")
-    parser.add_argument("gguf_path", type=Path, help="Path to openskill-1.7b-q4_k_m.gguf")
+    parser = argparse.ArgumentParser(description="Install a trained Kpedenu GGUF model locally.")
+    parser.add_argument("gguf_path", type=Path, help="Path to kpedenu-1.7b-q4_k_m.gguf")
     parser.add_argument("--models-dir", type=Path, default=None, help="Override target models directory")
     parser.add_argument("--ollama", action="store_true", help="Also register with local Ollama")
-    parser.add_argument("--tag", default=DEFAULT_OLLAMA_TAG, help="Ollama tag (default: openskill:1.7b)")
+    parser.add_argument("--tag", default=DEFAULT_OLLAMA_TAG, help="Ollama tag (default: kpedenu:1.7b)")
     parser.add_argument("--allow-mock", action="store_true", help="Skip GGUF magic header check (for tests)")
     args = parser.parse_args(argv)
 
@@ -92,8 +93,8 @@ def main(argv: list[str] | None = None) -> int:
         ollama_tag=args.tag,
         allow_mock=args.allow_mock,
     )
-    print(f"Installed Openskill model -> {installed}")
-    print("Restart Openskill Agent to activate it automatically in the Built-In Brain.")
+    print(f"Installed Kpedenu model -> {installed}")
+    print("Restart Kpedenu AI to activate it automatically in the Built-In Brain.")
     return 0
 
 

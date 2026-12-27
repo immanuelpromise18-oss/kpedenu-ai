@@ -1,7 +1,7 @@
 {
-  "name": "openskill-agent-mobile",
+  "name": "kpedenu-ai-mobile",
   "version": "1.0.2",
-  "description": "Openskill Agent Android mobile wrapper (Capacitor) — Standalone Cloud/API + Laptop Companion Mode",
+  "description": "Kpedenu AI Android mobile wrapper (Capacitor) — Standalone Cloud/API + Laptop Companion Mode",
   "private": true,
   "scripts": {
     "cap:add": "npx cap add android",

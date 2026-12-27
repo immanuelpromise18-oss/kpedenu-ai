@@ -366,7 +366,7 @@ class JobScheduler:
                 )
 
         lines = [
-            "# Openskill Agent — Daily Briefing",
+            "# Kpedenu AI — Daily Briefing",
             f"_Generated: {generated_at}_",
             "",
         ]

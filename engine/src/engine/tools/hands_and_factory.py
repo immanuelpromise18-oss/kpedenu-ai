@@ -92,7 +92,7 @@ def register_hands_and_factory_tools(
             hint = f" Similar/installed apps: {', '.join(near)}" if near else ""
             return f"Error: Could not find '{raw_name}' installed on this computer.{hint}"
 
-        await _overlay(None, None, f"Openskill Agent · Launching {label}...")
+        await _overlay(None, None, f"Kpedenu AI · Launching {label}...")
         subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         await asyncio.sleep(2.5)
         return json.dumps(
@@ -198,7 +198,7 @@ def register_hands_and_factory_tools(
         ),
         ToolSpec(
             "desktop.pointer",
-            "Move the visible Openskill Agent cursor ring (and OS cursor on X11) to screen coordinates (x, y) with a live caption.",
+            "Move the visible Kpedenu AI cursor ring (and OS cursor on X11) to screen coordinates (x, y) with a live caption.",
             {
                 "type": "object",
                 "properties": {
@@ -293,7 +293,7 @@ def register_hands_and_factory_tools(
             shot = await wayland_client.capture_screen()
             if not shot.get("ok"):
                 return json.dumps(shot, indent=2)
-            await _overlay(None, None, "Openskill Agent · Understanding what is on screen...")
+            await _overlay(None, None, "Kpedenu AI · Understanding what is on screen...")
             await _stream_desktop_frame(shot, "Inspecting your live desktop")
             api_key = os.environ.get("OMNIROUTE_API_KEY", "").strip()
             ollama_url = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").strip()
@@ -327,7 +327,7 @@ def register_hands_and_factory_tools(
             button = str(args.get("button") or "left")
             count = int(args.get("count") or 1)
             caption = str(args.get("caption") or f"Clicking ({x}, {y})")
-            await _overlay(x, y, f"Openskill Agent · {caption}", pulse=True)
+            await _overlay(x, y, f"Kpedenu AI · {caption}", pulse=True)
             res = await wayland_client.click(x, y, button=button, count=count)
             await asyncio.sleep(0.45)
             if res.get("ok"):
@@ -339,7 +339,7 @@ def register_hands_and_factory_tools(
             text = str(args["text"])
             submit = bool(args.get("submit", False))
             caption = str(args.get("caption") or f"Typing: {text[:30]}")
-            await _overlay(None, None, f"Openskill Agent · {caption}")
+            await _overlay(None, None, f"Kpedenu AI · {caption}")
             res = await wayland_client.type_text(text, submit=submit)
             await asyncio.sleep(0.35)
             if res.get("ok"):
@@ -350,7 +350,7 @@ def register_hands_and_factory_tools(
         async def desktop_press_keys(args: dict[str, Any]) -> str:
             keys = [str(k) for k in (args.get("keys") or [])]
             caption = str(args.get("caption") or f"Pressing {'+'.join(keys)}")
-            await _overlay(None, None, f"Openskill Agent · {caption}")
+            await _overlay(None, None, f"Kpedenu AI · {caption}")
             res = await wayland_client.press_keys(keys)
             await asyncio.sleep(0.35)
             if res.get("ok"):
@@ -361,7 +361,7 @@ def register_hands_and_factory_tools(
         async def desktop_scroll(args: dict[str, Any]) -> str:
             steps = int(args.get("steps") or 3)
             caption = str(args.get("caption") or ("Scrolling down" if steps >= 0 else "Scrolling up"))
-            await _overlay(None, None, f"Openskill Agent · {caption}")
+            await _overlay(None, None, f"Kpedenu AI · {caption}")
             res = await wayland_client.scroll(steps)
             await asyncio.sleep(0.35)
             if res.get("ok"):
@@ -372,7 +372,7 @@ def register_hands_and_factory_tools(
         async def desktop_wait(args: dict[str, Any]) -> str:
             secs = max(0.5, min(float(args.get("seconds") or 2.0), 10.0))
             reason = str(args.get("reason") or f"Waiting {secs:.1f}s for app to finish loading...")
-            await _overlay(None, None, f"Openskill Agent · {reason}")
+            await _overlay(None, None, f"Kpedenu AI · {reason}")
             await asyncio.sleep(secs)
             return json.dumps({"ok": True, "waited_s": secs})
 
@@ -382,10 +382,10 @@ def register_hands_and_factory_tools(
             button = str(args.get("button") or "left")
             steps = int(args.get("steps") or 10)
             caption = str(args.get("caption") or f"Dragging ({x1}, {y1}) → ({x2}, {y2})")
-            await _overlay(x1, y1, f"Openskill Agent · {caption}")
+            await _overlay(x1, y1, f"Kpedenu AI · {caption}")
             res = await wayland_client.drag(x1, y1, x2, y2, button=button, steps=steps)
             if res.get("ok"):
-                await _overlay(x2, y2, f"Openskill Agent · {caption}", pulse=True)
+                await _overlay(x2, y2, f"Kpedenu AI · {caption}", pulse=True)
                 await asyncio.sleep(0.35)
                 shot = await wayland_client.capture_screen()
                 await _stream_desktop_frame(shot, caption, cursor=(x2, y2))

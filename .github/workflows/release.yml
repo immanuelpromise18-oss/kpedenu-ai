@@ -28,11 +28,13 @@ jobs:
           PYTHONPATH=src python -m pytest tests -v
       - name: Run Node Bridge & JS Syntax Checks
         run: |
-          node --test shell/tests/bridge.test.js
+          node --test shell/tests/bridge.test.js shell/tests/updater.test.js
           node --check shell/main/main.js
           node --check shell/preload/preload.js
           node --check shell/renderer/app.js
+          node --check website/app.js
           node --check mobile/www/app.js
+          node --check mobile/www/sw.js
 
   build-desktop:
     needs: test-engine
@@ -55,7 +57,7 @@ jobs:
       - name: Upload desktop artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: openskill-agent-${{ matrix.os }}
+          name: kpedenu-ai-${{ matrix.os }}
           path: |
             shell/dist/*.exe
             shell/dist/*.dmg
@@ -79,15 +81,36 @@ jobs:
         run: |
           npm install
           npx cap add android
+          python3 -m pip install --quiet pillow
+          python3 -c '
+          from pathlib import Path
+          from PIL import Image
+          src = Image.open("../shell/renderer/icon.png").convert("RGBA")
+          sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+          fg_sizes = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
+          res = Path("android/app/src/main/res")
+          for d, px in sizes.items():
+              out = res / f"mipmap-{d}"
+              out.mkdir(parents=True, exist_ok=True)
+              icon = src.resize((px, px), Image.Resampling.LANCZOS)
+              icon.save(out / "ic_launcher.png")
+              icon.save(out / "ic_launcher_round.png")
+              fg_px = fg_sizes[d]
+              canvas = Image.new("RGBA", (fg_px, fg_px), (0, 0, 0, 0))
+              inner = int(fg_px * 0.68)
+              pad = (fg_px - inner) // 2
+              canvas.paste(src.resize((inner, inner), Image.Resampling.LANCZOS), (pad, pad))
+              canvas.save(out / "ic_launcher_foreground.png")
+          '
           npx cap sync android
           cd android
           ./gradlew assembleDebug
           mkdir -p ../dist
-          cp app/build/outputs/apk/debug/app-debug.apk ../dist/OpenskillAgent-v1.0.2-android.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../dist/KpedenuAI-v1.0.2-android.apk
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: openskill-agent-android
+          name: kpedenu-ai-android
           path: mobile/dist/*.apk
 
   publish-release:

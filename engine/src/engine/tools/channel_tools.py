@@ -122,7 +122,7 @@ def register_channel_tools(
     registry.register(
         ToolSpec(
             "channels.connect_telegram",
-            "Connect the built-in Telegram Bot gateway using a BotFather token (or the saved token) so the user can control Openskill Agent from Telegram.",
+            "Connect the built-in Telegram Bot gateway using a BotFather token (or the saved token) so the user can control Kpedenu AI from Telegram.",
             {
                 "type": "object",
                 "properties": {"bot_token": {"type": "string", "description": "Telegram BotFather token (optional if already saved)"}},

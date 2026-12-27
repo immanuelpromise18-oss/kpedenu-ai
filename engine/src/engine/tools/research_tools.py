@@ -21,10 +21,10 @@ from typing import Any
 
 from engine.tools.registry import ToolRegistry, ToolSpec
 
-USER_AGENT = "OpenskillAgent/1.0 (local desktop research)"
+USER_AGENT = "KpedenuAI/1.0 (local desktop research)"
 BROWSER_LIKE_UA = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36 OpenskillAgent/1.0"
+    "(KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36 KpedenuAI/1.0"
 )
 OVERPASS_ENDPOINTS = [
     "https://overpass-api.de/api/interpreter",

@@ -50,16 +50,16 @@ def _describe_shell_command(tool_name: str, cmd: str, is_dangerous: bool) -> tup
         if re.search(r"\bsudo\b", low):
             return (
                 "Run an administrator command",
-                f"Openskill Agent wants to run a privileged administrator command {where}. Only allow this if you trust it.",
+                f"Kpedenu AI wants to run a privileged administrator command {where}. Only allow this if you trust it.",
             )
         if re.search(r"\brm\s+", low):
             return (
                 "Delete files permanently",
-                f"Openskill Agent wants to delete files {where}. This cannot be undone.",
+                f"Kpedenu AI wants to delete files {where}. This cannot be undone.",
             )
         return (
             "Run a high-risk command",
-            f"Openskill Agent wants to run a potentially destructive command {where}.",
+            f"Kpedenu AI wants to run a potentially destructive command {where}.",
         )
 
     hosts: list[str] = []
@@ -71,15 +71,15 @@ def _describe_shell_command(tool_name: str, cmd: str, is_dangerous: bool) -> tup
     if hosts:
         return (
             "Fetch data from the web",
-            f"Openskill Agent wants to run a script {where} to contact {', '.join(hosts)}.",
+            f"Kpedenu AI wants to run a script {where} to contact {', '.join(hosts)}.",
         )
     if low.startswith(("python ", "python3 ", "node ")):
-        return ("Run a script", f"Openskill Agent wants to run a script {where}.")
+        return ("Run a script", f"Kpedenu AI wants to run a script {where}.")
     if low.startswith("git "):
-        return ("Run a Git action", f"Openskill Agent wants to run a Git command {where}.")
+        return ("Run a Git action", f"Kpedenu AI wants to run a Git command {where}.")
     if low.startswith(("pip ", "pip3 ", "npm ", "apt ", "apt-get ")):
-        return ("Install software packages", f"Openskill Agent wants to install packages {where}.")
-    return ("Run a terminal command", f"Openskill Agent wants to run a command {where}.")
+        return ("Install software packages", f"Kpedenu AI wants to install packages {where}.")
+    return ("Run a terminal command", f"Kpedenu AI wants to run a command {where}.")
 
 
 _DANGEROUS_SHELL_PATTERNS = [
@@ -234,7 +234,7 @@ class SentinelPolicy:
                 reason="Web access requires approval under current Trust Level.",
                 target_summary=url,
                 human_title="Access a website",
-                human_message=f"Openskill Agent wants to open {url}.",
+                human_message=f"Kpedenu AI wants to open {url}.",
             )
 
         if tool_name in _DESKTOP_ACTION_TOOLS and self._trust_levels.get("desktop") == "ask":
@@ -246,7 +246,7 @@ class SentinelPolicy:
                 reason="Desktop control requires approval under current Trust Level.",
                 target_summary=label,
                 human_title="Control a desktop app",
-                human_message=f"Openskill Agent wants to interact with your desktop ({label}).",
+                human_message=f"Kpedenu AI wants to interact with your desktop ({label}).",
             )
 
         if tool_name.startswith("mcp."):
@@ -276,7 +276,7 @@ class SentinelPolicy:
                 reason="External connected-service write/send action requires approval.",
                 target_summary=f"{tool_name}({list(args.keys())})",
                 human_title=f"Action on {connector}",
-                human_message=f"Openskill Agent wants to run '{parts[-1]}' on your connected {connector} account.",
+                human_message=f"Kpedenu AI wants to run '{parts[-1]}' on your connected {connector} account.",
             )
 
         if tool_name in _SAFE_TOOLS:
@@ -301,7 +301,7 @@ class SentinelPolicy:
                     reason="Write target is outside the allowed workspace directory.",
                     target_summary=str(resolved),
                     human_title="Save a file outside workspace",
-                    human_message=f'Openskill Agent wants to save "{fname}" outside your workspace folder.',
+                    human_message=f'Kpedenu AI wants to save "{fname}" outside your workspace folder.',
                 )
             scope = f"write:{self.allowed_root}"
             if self._trust_levels.get("files") == "trusted" or (tool_name, scope) in self._session_allowlist:
@@ -313,7 +313,7 @@ class SentinelPolicy:
                 reason="Writing file inside workspace",
                 target_summary=str(resolved),
                 human_title="Save a file",
-                human_message=f'Openskill Agent wants to save "{fname}" inside your workspace.',
+                human_message=f'Kpedenu AI wants to save "{fname}" inside your workspace.',
             )
 
         if tool_name in ("shell.run", "computer.run_terminal"):
@@ -376,7 +376,7 @@ class SentinelPolicy:
                 reason="Creating a new specialist agent definition.",
                 target_summary=f"{tool_name}({agent_label})",
                 human_title="Create a new specialist agent",
-                human_message=f'Openskill Agent wants to create a new specialist agent named "{agent_label}".',
+                human_message=f'Kpedenu AI wants to create a new specialist agent named "{agent_label}".',
             )
 
         if tool_name == "skill.improve":
@@ -388,7 +388,7 @@ class SentinelPolicy:
                 reason="Updating a saved SKILL.md procedure.",
                 target_summary=f"{tool_name}({skill_label})",
                 human_title="Upgrade a skill",
-                human_message=f'Openskill Agent wants to add a learned improvement to the "{skill_label}" skill.',
+                human_message=f'Kpedenu AI wants to add a learned improvement to the "{skill_label}" skill.',
             )
 
         if tool_name == "browser.extract":
@@ -400,7 +400,7 @@ class SentinelPolicy:
                 reason="Reading external web page content.",
                 target_summary=url,
                 human_title="Read a web page",
-                human_message=f"Openskill Agent wants to open and read {url}.",
+                human_message=f"Kpedenu AI wants to open and read {url}.",
             )
 
         return PolicyVerdict(
@@ -410,5 +410,5 @@ class SentinelPolicy:
             reason="Default-deny for unrecognized or external tool.",
             target_summary=f"{tool_name}({list(args.keys())})",
             human_title="Permission requested",
-            human_message=f"Openskill Agent is asking permission to use {tool_name}.",
+            human_message=f"Kpedenu AI is asking permission to use {tool_name}.",
         )

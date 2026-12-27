@@ -320,7 +320,7 @@ async def serve_stdio() -> None:
     async def _emit_with_channels(ev: Event) -> None:
         await emit(ev)
         if ev.type == "duet.proactive":
-            title = str(ev.payload.get("title") or "Openskill Agent")
+            title = str(ev.payload.get("title") or "Kpedenu AI")
             message = str(ev.payload.get("message") or "")
             asyncio.create_task(channel_manager.broadcast_proactive(title, message))
 

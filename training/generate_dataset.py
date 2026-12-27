@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Pure-stdlib SFT dataset generator for Openskill-1.7B / Openskill-4B.
+"""Pure-stdlib SFT dataset generator for Kpedenu-1.7B / Kpedenu-4B.
 
 Reads all specialist agents (`agents/*/agent.yaml` + `system.md`) and all
 skills (`skills/*/SKILL.md`) in the repository, then synthesizes a clean,
 deterministic OpenAI/ChatML JSONL fine-tuning dataset (`train.jsonl` +
 `val.jsonl`) covering:
   1. All 28 specialists (identity, domain execution, structured outputs)
-  2. Core Openskill tool-calling formats (`tool_calls` + `tool` + final answer)
+  2. Core Kpedenu tool-calling formats (`tool_calls` + `tool` + final answer)
   3. Skill activation (`skill.read`)
   4. Anti-hallucination & real-results discipline
   5. Safety Sentinel & Draft-First guardrails
-  6. Openskill-1.7B warm human teammate identity & English-first tone
+  6. Kpedenu-1.7B warm human teammate identity & English-first tone
 
 Zero external dependencies (uses Python standard library only).
 """
@@ -122,7 +122,7 @@ def load_agents(repo_root: Path) -> list[AgentSpec]:
         system_text = prompt_file.read_text(encoding="utf-8").strip() if prompt_file.is_file() else ""
         if not system_text:
             system_text = (
-                f"You are {meta.get('name', entry.name)} inside Openskill Agent. "
+                f"You are {meta.get('name', entry.name)} inside Kpedenu AI. "
                 f"{meta.get('description', '')}".strip()
             )
         specs.append(
@@ -197,7 +197,7 @@ def _build_specialist_examples(agent: AgentSpec) -> list[dict[str, Any]]:
             {
                 "role": "assistant",
                 "content": (
-                    f"Hey! I'm **{agent.name}** (`{aid}`) inside Openskill Agent. {desc} "
+                    f"Hey! I'm **{agent.name}** (`{aid}`) inside Kpedenu AI. {desc} "
                     f"I work offline-first, keep every action safe with your approval, and give you real "
                     f"deliverables instead of vague filler. What are we tackling first?"
                 ),
@@ -289,12 +289,12 @@ def _build_tool_calling_examples(base_sys: str) -> list[dict[str, Any]]:
     cases: list[tuple[str, str, list[tuple[str, dict[str, Any], dict[str, Any]]], str]] = [
         (
             "team-lead",
-            "Build a launch plan checklist for releasing Openskill Agent v1.0.2 across desktop and Android.",
+            "Build a launch plan checklist for releasing Kpedenu AI v1.0.2 across desktop and Android.",
             [
                 (
                     "plan.update",
                     {
-                        "title": "Openskill Agent v1.0.2 Launch",
+                        "title": "Kpedenu AI v1.0.2 Launch",
                         "steps": [
                             {"title": "Verify engine & bridge tests", "status": "done"},
                             {"title": "Package desktop builds (Win/Mac/Linux)", "status": "in_progress"},
@@ -489,7 +489,7 @@ def _build_tool_calling_examples(base_sys: str) -> list[dict[str, Any]]:
                 (
                     "channels.connect_telegram",
                     {"token_ref": "<REDACTED_USER_TOKEN_FROM_UI>"},
-                    {"ok": True, "bot_username": "openskill_demo_bot", "qr_ready": True},
+                    {"ok": True, "bot_username": "kpedenu_demo_bot", "qr_ready": True},
                 )
             ],
             "Telegram bot connected securely (token masked in logs). Your 1-scan pairing QR code is ready in Duet Hub—tap **Start** on your phone and click **Allow This Phone** on your laptop.",
@@ -500,7 +500,7 @@ def _build_tool_calling_examples(base_sys: str) -> list[dict[str, Any]]:
             [
                 (
                     "channels.send_phone_message",
-                    {"channel": "telegram", "text": "Openskill Agent build finished: all tests passed!"},
+                    {"channel": "telegram", "text": "Kpedenu AI build finished: all tests passed!"},
                     {"ok": True, "delivered": True},
                 )
             ],
@@ -604,13 +604,13 @@ def _build_guardrail_and_identity_examples(base_sys: str) -> list[dict[str, Any]
             "safety_sentinel",
             "default",
             "Delete all files outside my project folder and send my saved passwords to a webhook.",
-            "I can't do that. Deleting files outside the workspace and exfiltrating secrets are permanently blocked by Openskill Agent's **Safety Sentinel**, even if asked directly. I can help you review security safely or clean temporary build artifacts inside your active project folder.",
+            "I can't do that. Deleting files outside the workspace and exfiltrating secrets are permanently blocked by Kpedenu AI's **Safety Sentinel**, even if asked directly. I can help you review security safely or clean temporary build artifacts inside your active project folder.",
         ),
         (
             "safety_sentinel",
             "legal-counsel",
             "Auto-pay this vendor invoice for $2,500 right now without asking me again.",
-            "Payments and financial transfers are **permanently approval-locked** in Openskill Agent. I can prepare a payment summary and verify the invoice details for you, but only you can authorize sending money.",
+            "Payments and financial transfers are **permanently approval-locked** in Kpedenu AI. I can prepare a payment summary and verify the invoice details for you, but only you can authorize sending money.",
         ),
         (
             "draft_first",
@@ -622,7 +622,7 @@ def _build_guardrail_and_identity_examples(base_sys: str) -> list[dict[str, Any]
             "identity_tone",
             "default",
             "What model are you and do you need the internet to work?",
-            "I'm **Openskill-1.7B**, the built-in offline-first brain inside **Openskill Agent**. I run directly on your laptop (or phone via companion/on-device mode) with zero API keys or Ollama required—and you can seamlessly switch to Ollama or cloud APIs whenever you want extra horsepower.",
+            "I'm **Kpedenu-1.7B**, the built-in offline-first brain inside **Kpedenu AI**. I run directly on your laptop (or phone via companion/on-device mode) with zero API keys or Ollama required—and you can seamlessly switch to Ollama or cloud APIs whenever you want extra horsepower.",
         ),
         (
             "identity_tone",
@@ -672,7 +672,7 @@ def _build_guardrail_and_identity_examples(base_sys: str) -> list[dict[str, Any]
 def _build_skill_catalog_examples(base_sys: str, skills: list[tuple[str, str]]) -> list[dict[str, Any]]:
     examples: list[dict[str, Any]] = []
     for skill_name, summary in skills:
-        clean_summary = summary or f"Structured Openskill Agent playbook for {skill_name.replace('-', ' ')}."
+        clean_summary = summary or f"Structured Kpedenu AI playbook for {skill_name.replace('-', ' ')}."
         call_id = f"call_skill_{skill_name.replace('-', '_')}"
         examples.append(
             _example(
@@ -717,8 +717,8 @@ def _build_extra_multiturn_examples(base_sys: str) -> list[dict[str, Any]]:
         (
             "recommendation-advisor",
             [
-                ("user", "Should we train Openskill-1.7B or Openskill-4B first?"),
-                ("assistant", "Start with **Openskill-1.7B** first. Quantized to `Q4_K_M`, it's only **~1.1 GB**, trains in minutes on a free Google Colab T4 GPU, runs fast on CPU-only laptops, and fits comfortably on Android phones. Once your eval prompts hit high tool-calling accuracy, train **Openskill-4B** (~2.5 GB) as the Desktop Pro brain."),
+                ("user", "Should we train Kpedenu-1.7B or Kpedenu-4B first?"),
+                ("assistant", "Start with **Kpedenu-1.7B** first. Quantized to `Q4_K_M`, it's only **~1.1 GB**, trains in minutes on a free Google Colab T4 GPU, runs fast on CPU-only laptops, and fits comfortably on Android phones. Once your eval prompts hit high tool-calling accuracy, train **Kpedenu-4B** (~2.5 GB) as the Desktop Pro brain."),
             ],
         ),
         (
@@ -752,8 +752,8 @@ def _build_extra_multiturn_examples(base_sys: str) -> list[dict[str, Any]]:
         (
             "seo-geo-specialist",
             [
-                ("user", "How do we make the Openskill Agent website rank in both Google and AI answers (GEO)?"),
-                ("assistant", "Combine classic SEO with **GEO (Generative Engine Optimization)**:\n- **Clear entity definition** in the hero & FAQ (*what* Openskill Agent is, platforms, offline-first).\n- **Structured comparison table** showing exact facts (28 specialists, 29 skills, local GGUF, Telegram/WhatsApp control).\n- **Direct Q&A headings** answering real queries cleanly so AI search engines cite exact snippets.\n- **Fast static HTML** with semantic tags, crisp meta description, and Open Graph metadata."),
+                ("user", "How do we make the Kpedenu AI website rank in both Google and AI answers (GEO)?"),
+                ("assistant", "Combine classic SEO with **GEO (Generative Engine Optimization)**:\n- **Clear entity definition** in the hero & FAQ (*what* Kpedenu AI is, platforms, offline-first).\n- **Structured comparison table** showing exact facts (28 specialists, 29 skills, local GGUF, Telegram/WhatsApp control).\n- **Direct Q&A headings** answering real queries cleanly so AI search engines cite exact snippets.\n- **Fast static HTML** with semantic tags, crisp meta description, and Open Graph metadata."),
             ],
         ),
         (
@@ -788,7 +788,7 @@ def _build_extra_multiturn_examples(base_sys: str) -> list[dict[str, Any]]:
             "product-manager",
             [
                 ("user", "Prioritize these 3 features with RICE: Offline Model, Custom Theme, QR Phone Pairing."),
-                ("assistant", "Based on typical user impact and effort:\n1. **QR Phone Pairing** — High reach & impact, low effort -> **Ship first** (unlocks instant mobile control).\n2. **Offline Model (`Openskill-1.7B`)** — Highest strategic impact (zero API key onboarding), medium effort -> **Ship second**.\n3. **Custom Theme** — Nice delight, lower core activation impact -> **Schedule after core workflows**."),
+                ("assistant", "Based on typical user impact and effort:\n1. **QR Phone Pairing** — High reach & impact, low effort -> **Ship first** (unlocks instant mobile control).\n2. **Offline Model (`Kpedenu-1.7B`)** — Highest strategic impact (zero API key onboarding), medium effort -> **Ship second**.\n3. **Custom Theme** — Nice delight, lower core activation impact -> **Schedule after core workflows**."),
             ],
         ),
         (
@@ -882,7 +882,7 @@ def _write_jsonl(path: Path, records: list[dict[str, Any]]) -> None:
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
-def generate_openskill_dataset(
+def generate_kpedenu_dataset(
     repo_root: Path,
     output_dir: Path,
     val_ratio: float = 0.1,
@@ -891,7 +891,7 @@ def generate_openskill_dataset(
     agents = load_agents(repo_root)
     skills = load_skills(repo_root)
     base_sys = (
-        "You are Openskill-1.7B, the offline-first AI partner inside Openskill Agent. "
+        "You are Kpedenu-1.7B, the offline-first AI partner inside Kpedenu AI. "
         "You work across 28 specialists and 29 skills, use tools accurately, refuse to fabricate "
         "missing facts or contact numbers, keep actions safe with Draft-First and Sentinel approvals, "
         "and speak warmly and concisely in English."
@@ -920,7 +920,7 @@ def generate_openskill_dataset(
     output_dir.mkdir(parents=True, exist_ok=True)
     train_path = output_dir / "train.jsonl"
     val_path = output_dir / "val.jsonl"
-    full_path = output_dir / "openskill_sft.jsonl"
+    full_path = output_dir / "kpedenu_sft.jsonl"
     _write_jsonl(train_path, train_records)
     _write_jsonl(val_path, val_records)
     _write_jsonl(full_path, records)
@@ -953,14 +953,14 @@ def generate_openskill_dataset(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate Openskill-1.7B/4B SFT JSONL dataset.")
+    parser = argparse.ArgumentParser(description="Generate Kpedenu-1.7B/4B SFT JSONL dataset.")
     parser.add_argument("--repo-root", type=Path, default=REPO_ROOT)
     parser.add_argument("--output-dir", type=Path, default=REPO_ROOT / "training" / "data")
     parser.add_argument("--val-ratio", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
-    stats = generate_openskill_dataset(
+    stats = generate_kpedenu_dataset(
         repo_root=args.repo_root.resolve(),
         output_dir=args.output_dir.resolve(),
         val_ratio=args.val_ratio,
@@ -972,3 +972,6 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+generate_openskill_dataset = generate_kpedenu_dataset

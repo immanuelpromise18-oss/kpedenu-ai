@@ -57,7 +57,7 @@ function httpRequestWithRedirects(urlString, options = {}, redirectsLeft = 5) {
       parsed,
       {
         headers: {
-          "User-Agent": "Openskill-Agent-Updater",
+          "User-Agent": "Kpedenu-AI-Updater",
           Accept: options.accept || "application/vnd.github+json",
           ...(options.headers || {}),
         },
@@ -156,9 +156,10 @@ class AppUpdater extends EventEmitter {
     super();
     this.repoOwner = options.repoOwner || "immanuelpromise18-oss";
     this.repoName = options.repoName || "openskill-agent";
-    this.updatesDir = options.updatesDir || path.join(os.homedir(), ".openskill-agent", "updates");
+    this.updatesDir = options.updatesDir || path.join(os.homedir(), ".kpedenu-ai", "updates");
     this.updateUrl =
       options.updateUrl ||
+      process.env.KPEDENU_UPDATE_URL ||
       process.env.OPENSKILL_UPDATE_URL ||
       `https://api.github.com/repos/${this.repoOwner}/${this.repoName}/releases/latest`;
     this.checkIntervalMs = options.checkIntervalMs ?? 4 * 60 * 60 * 1000;
@@ -286,7 +287,7 @@ class AppUpdater extends EventEmitter {
         }
 
         if (this.autoDownload && asset && asset.browser_download_url) {
-          const safeName = path.basename(String(asset.name || `openskill-${cleanVersion}.bin`));
+          const safeName = path.basename(String(asset.name || `kpedenu-${cleanVersion}.bin`));
           const destPath = path.join(this.updatesDir, cleanVersion, safeName);
           this._emitState({
             status: "downloading",

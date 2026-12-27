@@ -1,14 +1,14 @@
 const SPECIALISTS = [
-  { id: "default", name: "Openskill Agent", category: "Leadership", role: "General offline-first AI partner with core files, memory, queue, and skill tools.", prompt: "Help me organize this project folder and pick the best specialist for our launch." },
+  { id: "default", name: "Kpedenu AI", category: "Leadership", role: "General offline-first AI partner with core files, memory, queue, and skill tools.", prompt: "Help me organize this project folder and pick the best specialist for our launch." },
   { id: "team-lead", name: "Team Lead (Coordinator)", category: "Leadership", role: "Decomposes complex goals into live checklists, delegates subtasks, and delivers one cohesive output.", prompt: "Break our v1.0.2 desktop and Android launch into a checklist and delegate QA reviews." },
   { id: "planner", name: "Master Planner", category: "Leadership", role: "Strategic project planner: milestones, roadmaps, risk matrices, and daily schedules.", prompt: "Create a realistic 30-day execution roadmap with weekly milestones and risks." },
-  { id: "business-planner", name: "Business & Launch Planner", category: "Leadership", role: "Business plans, 3-tier offers, pricing, launch checklists, and 30/60/90-day plans.", prompt: "Design a 3-tier pricing structure for our School Management System in Ghana." },
-  { id: "product-manager", name: "Product Manager", category: "Leadership", role: "PRDs, user stories, RICE/MoSCoW prioritization, roadmaps, and product KPIs.", prompt: "Prioritize QR Phone Pairing, Openskill-1.7B, and Custom Themes using RICE." },
+  { id: "business-planner", name: "Business Planner", category: "Leadership", role: "Business plans, 3-tier offers, pricing, launch checklists, and 30/60/90-day plans.", prompt: "Design a 3-tier pricing structure for our School Management System in Ghana." },
+  { id: "product-manager", name: "Product Manager", category: "Leadership", role: "PRDs, user stories, RICE/MoSCoW prioritization, roadmaps, and product KPIs.", prompt: "Prioritize QR Phone Pairing, Kpedenu-1.7B, and Custom Themes using RICE." },
   { id: "recommendation-advisor", name: "Recommendation Advisor", category: "Leadership", role: "Compares tools, architectures, and vendors objectively with one decisive #1 pick.", prompt: "Compare Qwen3-1.7B vs Qwen3-4B for our offline-first app and pick one." },
 
   { id: "contact-researcher", name: "Contact Finder", category: "Growth & Leads", role: "Researches verified publicly listed business contacts without ever fabricating numbers.", prompt: "Find real public contact listings for private schools in Accra without a website." },
   { id: "client-finder", name: "Client Finder & Prospector", category: "Growth & Leads", role: "ICP research, offer positioning, lead lists, and personalized outreach drafts.", prompt: "Build an ICP profile and draft 3 respectful outreach messages in Drafts Inbox." },
-  { id: "social-media-marketer", name: "Social Media Marketer", category: "Growth & Leads", role: "Organic growth hooks, YouTube/TikTok/Reels scripts, SEO titles, and audience funnels.", prompt: "Write 5 scroll-stopping hooks for a 45-second demo of Openskill Agent." },
+  { id: "social-media-marketer", name: "Social Media Marketer", category: "Growth & Leads", role: "Organic growth hooks, YouTube/TikTok/Reels scripts, SEO titles, and audience funnels.", prompt: "Write 5 scroll-stopping hooks for a 45-second demo of Kpedenu AI." },
   { id: "content-planner", name: "Content & Campaign Planner", category: "Growth & Leads", role: "Multi-week publishing calendars, batching schedules, and cross-channel campaigns.", prompt: "Build a 4-week YouTube + Shorts batching calendar for our product launch." },
   { id: "seo-geo-specialist", name: "SEO & GEO Specialist", category: "Growth & Leads", role: "Traditional SEO plus Generative Engine Optimization (GEO) for AI search visibility.", prompt: "Audit our website for Google SEO and AI search citations (GEO)." },
 
@@ -266,6 +266,13 @@ const OS_GUIDES = {
   },
 };
 
+// Optional free lead-capture endpoint (Formspree, Google Sheets Apps Script, etc.)
+// Set `window.KPEDENU_LEAD_ENDPOINT = "https://formspree.io/f/YOUR_FORM_ID"` before app.js,
+// or paste the URL directly into the fallback string below.
+const LEAD_WEBHOOK_URL = (typeof window !== "undefined" && window.KPEDENU_LEAD_ENDPOINT) || "";
+const SUBSCRIBER_STORAGE_KEY = "kpedenu_subscriber_v1";
+const LEADS_LOG_KEY = "kpedenu_leads_log_v1";
+
 const downloadModal = document.getElementById("downloadModal");
 const downloadModalTitle = document.getElementById("downloadModalTitle");
 const downloadModalOsLabel = document.getElementById("downloadModalOsLabel");
@@ -276,22 +283,297 @@ const downloadModalCopyBtn = document.getElementById("downloadModalCopyBtn");
 const downloadModalClose = document.getElementById("downloadModalClose");
 const downloadModalDoneBtn = document.getElementById("downloadModalDoneBtn");
 
+const leadGateStep = document.getElementById("leadGateStep");
+const leadForm = document.getElementById("leadForm");
+const leadNameInput = document.getElementById("leadName");
+const leadLocationInput = document.getElementById("leadLocation");
+const leadEmailInput = document.getElementById("leadEmail");
+const leadPhoneInput = document.getElementById("leadPhone");
+const leadDeviceModelInput = document.getElementById("leadDeviceModel");
+const leadNewsletterInput = document.getElementById("leadNewsletter");
+const leadFormError = document.getElementById("leadFormError");
+const leadSubmitBtn = document.getElementById("leadSubmitBtn");
+
+const downloadUnlockedStep = document.getElementById("downloadUnlockedStep");
+const leadWelcomeBanner = document.getElementById("leadWelcomeBanner");
+const editLeadBtn = document.getElementById("editLeadBtn");
+const directDownloadWrap = document.getElementById("directDownloadWrap");
+const directDownloadLink = document.getElementById("directDownloadLink");
+const openMobilePwaWrap = document.getElementById("openMobilePwaWrap");
+const openMobilePwaBtn = document.getElementById("openMobilePwaBtn");
+const releasePendingNotice = document.getElementById("releasePendingNotice");
+
 const liveAssetUrls = {};
 let modalCmdText = "";
+let activeOsKey = "linux";
+let detectedDeviceCache = null;
 
-function openDownloadModal(osKey) {
-  const guide = OS_GUIDES[osKey] || OS_GUIDES.linux;
+function parseDeviceFromUA(ua) {
+  const s = String(ua || "");
+  if (/android/i.test(s)) {
+    const m = s.match(/Android\s+([\d.]+)?;\s*([^;)]+?)\s*(?:Build\/|\))/i);
+    const model = m && m[2] && !/^K$/i.test(m[2].trim()) ? m[2].trim() : "Android Device";
+    const os = m && m[1] ? `Android ${m[1]}` : "Android";
+    const type = /tablet|ipad/i.test(s) || !/mobile/i.test(s) ? "tablet" : "phone";
+    return { device_model: model, device_os: os, device_type: type };
+  }
+  if (/ipad/i.test(s)) {
+    const v = s.match(/OS\s+([\d_]+)/i);
+    return { device_model: "iPad", device_os: v ? `iPadOS ${v[1].replace(/_/g, ".")}` : "iPadOS", device_type: "tablet" };
+  }
+  if (/iphone/i.test(s)) {
+    const v = s.match(/iPhone OS\s+([\d_]+)/i);
+    return { device_model: "iPhone", device_os: v ? `iOS ${v[1].replace(/_/g, ".")}` : "iOS", device_type: "phone" };
+  }
+  if (/windows/i.test(s)) {
+    return { device_model: "Windows PC", device_os: "Windows", device_type: "desktop" };
+  }
+  if (/macintosh|mac os x/i.test(s)) {
+    return { device_model: "Mac", device_os: "macOS", device_type: "desktop" };
+  }
+  if (/linux/i.test(s)) {
+    return { device_model: "Linux PC", device_os: "Linux", device_type: "desktop" };
+  }
+  return { device_model: "Unknown Device", device_os: "Unknown OS", device_type: "desktop" };
+}
+
+async function detectDeviceInfo() {
+  if (detectedDeviceCache) return detectedDeviceCache;
+  const ua = String(navigator.userAgent || "");
+  const info = parseDeviceFromUA(ua);
+  try {
+    if (navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === "function") {
+      const high = await navigator.userAgentData.getHighEntropyValues(["model", "platform", "platformVersion"]);
+      if (high && high.model && String(high.model).trim()) {
+        info.device_model = String(high.model).trim();
+      }
+      if (high && high.platform) {
+        const ver = high.platformVersion ? ` ${String(high.platformVersion).split(".")[0]}` : "";
+        info.device_os = `${high.platform}${ver}`;
+      }
+    }
+  } catch {}
+  info.screen_resolution = typeof screen !== "undefined" ? `${screen.width}x${screen.height}` : "";
+  try {
+    info.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  } catch {
+    info.timezone = "";
+  }
+  detectedDeviceCache = info;
+  return info;
+}
+
+function detectOsKey() {
+  const ua = String(navigator.userAgent || "").toLowerCase();
+  if (ua.includes("android")) return "android";
+  if (ua.includes("win")) return "windows";
+  if (ua.includes("mac")) return "mac";
+  return "linux";
+}
+
+function getSavedSubscriber() {
+  try {
+    const raw = localStorage.getItem(SUBSCRIBER_STORAGE_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    return obj && obj.email && obj.name ? obj : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveSubscriber(sub) {
+  try {
+    localStorage.setItem(SUBSCRIBER_STORAGE_KEY, JSON.stringify(sub));
+    const log = JSON.parse(localStorage.getItem(LEADS_LOG_KEY) || "[]");
+    if (Array.isArray(log)) {
+      log.push(sub);
+      localStorage.setItem(LEADS_LOG_KEY, JSON.stringify(log.slice(-50)));
+    }
+  } catch {}
+}
+
+function resolveMobilePwaHref() {
+  const host = String(location.hostname || "").toLowerCase();
+  if (host.endsWith("github.io")) return "./app/";
+  return "../mobile/www/";
+}
+
+function setLeadError(msg) {
+  if (!leadFormError) return;
+  if (!msg) {
+    leadFormError.textContent = "";
+    leadFormError.classList.add("hidden");
+  } else {
+    leadFormError.textContent = msg;
+    leadFormError.classList.remove("hidden");
+  }
+}
+
+function showLeadGate(osKey) {
+  activeOsKey = OS_GUIDES[osKey] ? osKey : detectOsKey();
+  const guide = OS_GUIDES[activeOsKey];
+  const existing = getSavedSubscriber();
+  if (existing) {
+    if (leadNameInput) leadNameInput.value = existing.name || "";
+    if (leadLocationInput) leadLocationInput.value = existing.location || "";
+    if (leadEmailInput) leadEmailInput.value = existing.email || "";
+    if (leadPhoneInput) leadPhoneInput.value = existing.phone || "";
+    if (leadDeviceModelInput) leadDeviceModelInput.value = existing.device_model || "";
+    if (leadNewsletterInput) leadNewsletterInput.checked = existing.newsletter !== false;
+  }
+  if (leadDeviceModelInput && !leadDeviceModelInput.value.trim()) {
+    detectDeviceInfo().then((info) => {
+      if (leadDeviceModelInput && !leadDeviceModelInput.value.trim() && info.device_model) {
+        leadDeviceModelInput.value = info.device_model;
+      }
+    });
+  }
+  setLeadError("");
+  if (downloadModalOsLabel) downloadModalOsLabel.textContent = `Kpedenu AI v1.0.2 · ${guide.title}`;
+  if (downloadModalTitle) downloadModalTitle.textContent = "Quick Sign-Up to Download";
+  if (leadGateStep) leadGateStep.classList.remove("hidden");
+  if (downloadUnlockedStep) downloadUnlockedStep.classList.add("hidden");
+  if (downloadModal) downloadModal.classList.remove("hidden");
+}
+
+function showUnlockedDownload(osKey, autoTrigger = false) {
+  activeOsKey = OS_GUIDES[osKey] ? osKey : detectOsKey();
+  const guide = OS_GUIDES[activeOsKey];
+  const sub = getSavedSubscriber();
   modalCmdText = guide.cmd;
-  if (downloadModalOsLabel) downloadModalOsLabel.textContent = "Openskill Agent v1.0.2 · Release Pending Push";
+
+  const liveUrl = liveAssetUrls[activeOsKey] || "";
+  if (downloadModalOsLabel) {
+    downloadModalOsLabel.textContent = liveUrl
+      ? "Kpedenu AI v1.0.2 · Direct Download Ready"
+      : "Kpedenu AI v1.0.2 · Release Pending Push";
+  }
   if (downloadModalTitle) downloadModalTitle.textContent = guide.title;
+  if (leadWelcomeBanner) {
+    const first = sub && sub.name ? sub.name.trim().split(/\s+/)[0] : "";
+    leadWelcomeBanner.textContent = first
+      ? `Welcome${autoTrigger ? "" : " back"}, ${first}! Your download is unlocked.`
+      : "Your download is unlocked.";
+  }
+
+  if (directDownloadWrap && directDownloadLink) {
+    if (liveUrl) {
+      directDownloadLink.href = liveUrl;
+      directDownloadLink.textContent = `Download ${guide.title}`;
+      directDownloadWrap.classList.remove("hidden");
+    } else {
+      directDownloadWrap.classList.add("hidden");
+    }
+  }
+  if (releasePendingNotice) {
+    releasePendingNotice.classList.toggle("hidden", Boolean(liveUrl));
+  }
+  if (openMobilePwaWrap && openMobilePwaBtn) {
+    openMobilePwaBtn.href = resolveMobilePwaHref();
+    openMobilePwaWrap.classList.toggle("hidden", activeOsKey !== "android");
+  }
+
   if (downloadModalCmdLabel) downloadModalCmdLabel.textContent = guide.label;
   if (downloadModalCmd) downloadModalCmd.textContent = guide.cmd;
   if (downloadModalNote) downloadModalNote.textContent = guide.note;
+
+  if (leadGateStep) leadGateStep.classList.add("hidden");
+  if (downloadUnlockedStep) downloadUnlockedStep.classList.remove("hidden");
   if (downloadModal) downloadModal.classList.remove("hidden");
+
+  if (autoTrigger && liveUrl) {
+    const a = document.createElement("a");
+    a.href = liveUrl;
+    a.setAttribute("download", "");
+    a.rel = "noopener noreferrer";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+}
+
+function openDownloadModal(osKey) {
+  const targetOs = OS_GUIDES[osKey] ? osKey : detectOsKey();
+  if (getSavedSubscriber()) {
+    showUnlockedDownload(targetOs, false);
+  } else {
+    showLeadGate(targetOs);
+  }
 }
 
 function closeDownloadModal() {
   if (downloadModal) downloadModal.classList.add("hidden");
+}
+
+async function submitLeadToWebhook(payload) {
+  if (!LEAD_WEBHOOK_URL) return;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 4000);
+  try {
+    await fetch(LEAD_WEBHOOK_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+      signal: ctrl.signal,
+    });
+  } catch {
+    // Do not block the user's download on flaky/offline connections
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+if (leadForm) {
+  leadForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = String((leadNameInput && leadNameInput.value) || "").trim();
+    const loc = String((leadLocationInput && leadLocationInput.value) || "").trim();
+    const email = String((leadEmailInput && leadEmailInput.value) || "").trim();
+    const phone = String((leadPhoneInput && leadPhoneInput.value) || "").trim();
+    const deviceModel = String((leadDeviceModelInput && leadDeviceModelInput.value) || "").trim();
+    const newsletter = Boolean(leadNewsletterInput && leadNewsletterInput.checked);
+    const digits = phone.replace(/\D/g, "");
+
+    if (name.length < 2) return setLeadError("Please enter your full name.");
+    if (loc.length < 2) return setLeadError("Please enter your city and country.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setLeadError("Please enter a valid email address.");
+    if (digits.length < 7) return setLeadError("Please enter a valid phone or WhatsApp number.");
+    if (deviceModel.length < 2) return setLeadError("Please enter your device model.");
+
+    setLeadError("");
+    const devInfo = await detectDeviceInfo();
+    const payload = {
+      name,
+      location: loc,
+      email,
+      phone,
+      device_model: deviceModel,
+      device_os: devInfo.device_os,
+      device_type: devInfo.device_type,
+      screen_resolution: devInfo.screen_resolution,
+      timezone: devInfo.timezone,
+      newsletter,
+      platform: activeOsKey,
+      version: "1.0.2",
+      submitted_at: new Date().toISOString(),
+    };
+    if (leadSubmitBtn) {
+      leadSubmitBtn.disabled = true;
+      leadSubmitBtn.textContent = "Unlocking download...";
+    }
+    saveSubscriber(payload);
+    await submitLeadToWebhook(payload);
+    if (leadSubmitBtn) {
+      leadSubmitBtn.disabled = false;
+      leadSubmitBtn.textContent = "Unlock & Download Free →";
+    }
+    showUnlockedDownload(activeOsKey, true);
+  });
+}
+
+if (editLeadBtn) {
+  editLeadBtn.addEventListener("click", () => showLeadGate(activeOsKey));
 }
 
 if (downloadModalCopyBtn) {
@@ -310,16 +592,24 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+// EVERY download button routes through the registration gate first
 document.querySelectorAll("a[data-download-os]").forEach((btn) => {
   btn.addEventListener("click", (e) => {
-    const osKey = btn.dataset.downloadOs;
-    if (liveAssetUrls[osKey]) {
-      return; // Real published GitHub Release asset exists; let native download happen
-    }
     e.preventDefault();
-    openDownloadModal(osKey);
+    openDownloadModal(btn.dataset.downloadOs);
   });
 });
+
+document.querySelectorAll('[data-open-download="smart"]').forEach((btn) => {
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    openDownloadModal(detectOsKey());
+  });
+});
+
+if (location.hash === "#get-app") {
+  openDownloadModal(detectOsKey());
+}
 
 function matchAssetUrl(assets, osKey) {
   if (!Array.isArray(assets)) return "";

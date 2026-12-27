@@ -1,7 +1,7 @@
 const VERSION = "1.0.2";
 
 const SPECIALISTS = [
-  { id: "default", name: "Openskill Agent (All-in-One)", role: "Warm, practical AI partner covering planning, coding, research, writing, and business tasks." },
+  { id: "default", name: "Kpedenu AI (All-in-One)", role: "Warm, practical AI partner covering planning, coding, research, writing, and business tasks." },
   { id: "team-lead", name: "Team Lead (Coordinator)", role: "Break complex goals into ordered checklists, assign specialists, and synthesize executive-ready deliverables." },
   { id: "sourcing-expert", name: "Product Sourcing Expert", role: "B2B sourcing & supplier vetting: MOQs, certifications, OEM options, landed-cost math, and RFQ drafts." },
   { id: "ecommerce-expert", name: "E-Commerce Expert", role: "Marketplace & e-commerce growth: product viability, listing optimization, review mining, and unit margins." },
@@ -16,7 +16,7 @@ const SPECIALISTS = [
   { id: "music-producer", name: "Music Producer (DAW)", role: "Music arrangement, Reggae/Highlife/Worship/Afrobeat grooves, MIDI structure, mixing, and mastering." },
   { id: "research-analyst", name: "Deep Research Analyst", role: "Fact-checked research briefs, competitor comparisons, and clearly labeled assumptions." },
   { id: "planner", name: "Master Planner", role: "Strategic roadmaps, milestones, risk matrices, and practical daily schedules." },
-  { id: "business-planner", name: "Business & Launch Planner", role: "Business plans, 3-tier offers, pricing, launch checklists, and 30/60/90-day execution plans." },
+  { id: "business-planner", name: "Business Planner", role: "Business plans, 3-tier offers, pricing, launch checklists, and 30/60/90-day execution plans." },
   { id: "content-planner", name: "Content & Campaign Planner", role: "Multi-week YouTube, TikTok, and Reels publishing calendars and batching schedules." },
   { id: "software-engineer", name: "Full-Stack Software Engineer", role: "Production Python, TypeScript, Electron, Android/web coding, debugging, and automated tests." },
   { id: "recommendation-advisor", name: "Recommendation Advisor", role: "Objectively compares options and gives one decisive #1 recommendation with clear reasoning." },
@@ -34,7 +34,7 @@ const SPECIALISTS = [
 const DEFAULT_SETTINGS = {
   mode: "standalone",
   apiBase: "https://generativelanguage.googleapis.com/v1beta/openai",
-  model: "models/gemini-flash-lite-latest",
+  model: "gemini-2.5-flash",
   apiKey: "",
   companionUrl: "",
   tts: false,
@@ -42,19 +42,21 @@ const DEFAULT_SETTINGS = {
 
 function loadSettings() {
   try {
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem("openskill_mobile_settings") || "{}")) };
+    const raw = localStorage.getItem("kpedenu_mobile_settings") || localStorage.getItem("openskill_mobile_settings") || "{}";
+    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw)) };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
 }
 
 function saveSettings(s) {
-  localStorage.setItem("openskill_mobile_settings", JSON.stringify(s));
+  localStorage.setItem("kpedenu_mobile_settings", JSON.stringify(s));
 }
 
 function loadHistory() {
   try {
-    const arr = JSON.parse(localStorage.getItem("openskill_mobile_history") || "[]");
+    const raw = localStorage.getItem("kpedenu_mobile_history") || localStorage.getItem("openskill_mobile_history") || "[]";
+    const arr = JSON.parse(raw);
     return Array.isArray(arr) ? arr.slice(-40) : [];
   } catch {
     return [];
@@ -62,7 +64,7 @@ function loadHistory() {
 }
 
 function saveHistory(arr) {
-  localStorage.setItem("openskill_mobile_history", JSON.stringify(arr.slice(-40)));
+  localStorage.setItem("kpedenu_mobile_history", JSON.stringify(arr.slice(-40)));
 }
 
 let settings = loadSettings();
@@ -145,7 +147,7 @@ function renderInitial() {
   } else {
     addBubble(
       "system",
-      `Openskill Agent v${VERSION} ready (${SPECIALISTS.length} specialists). Open Settings to add a free Gemini API key or pair with your laptop!`
+      `Kpedenu AI v${VERSION} ready (${SPECIALISTS.length} specialists). Open Settings to add a free Gemini API key or pair with your laptop!`
     );
   }
 }
@@ -154,7 +156,7 @@ async function callCompanion(text, agentId) {
   const { origin, token } = parseCompanion(settings.companionUrl);
   const res = await fetch(`${origin}/api/chat`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Openskill-Token": token },
+    headers: { "Content-Type": "application/json", "X-Kpedenu-Token": token },
     body: JSON.stringify({ agent_id: agentId, text }),
   });
   const data = await res.json();
@@ -171,7 +173,7 @@ async function callStandalone(text, agentId) {
   const msgs = [
     {
       role: "system",
-      content: `You are Openskill Agent — ${spec.name}. ${spec.role} Be concise, warm, accurate, and never fabricate real contact details or statistics.`,
+      content: `You are Kpedenu AI — ${spec.name}. ${spec.role} Be concise, warm, accurate, and never fabricate real contact details or statistics.`,
     },
     ...history.slice(-10),
     { role: "user", content: text },
@@ -229,7 +231,7 @@ draftsBtn.addEventListener("click", async () => {
   if (settings.mode === "companion" && settings.companionUrl) {
     try {
       const { origin, token } = parseCompanion(settings.companionUrl);
-      const res = await fetch(`${origin}/api/meta`, { headers: { "X-Openskill-Token": token } });
+      const res = await fetch(`${origin}/api/meta`, { headers: { "X-Kpedenu-Token": token } });
       const data = await res.json();
       const drafts = data.drafts || [];
       if (!drafts.length) return addBubble("system", "No pending drafts on your laptop.");
@@ -313,8 +315,9 @@ populateAgents();
 refreshHeader();
 renderInitial();
 
-// Non-interrupting Service Worker update notification (never force-reloads mid-chat)
+// Register offline-first Service Worker & non-interrupting update notification
 if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
   navigator.serviceWorker.getRegistration().then((reg) => {
     if (!reg) return;
     reg.addEventListener("updatefound", () => {

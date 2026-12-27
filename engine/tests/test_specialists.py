@@ -118,7 +118,7 @@ class TestSpecialists(unittest.TestCase):
 
                 # Path traversal must safely fall back to default persona
                 safe_prompt = loop._build_system_prompt("../etc")
-                self.assertIn("Openskill Agent", safe_prompt)
+                self.assertIn("Kpedenu AI", safe_prompt)
                 self.assertNotIn("Active Agent", safe_prompt)
             finally:
                 mem.close()

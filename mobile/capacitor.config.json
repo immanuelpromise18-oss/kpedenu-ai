@@ -1,6 +1,6 @@
 {
-  "appId": "com.openskill.agent",
-  "appName": "Openskill Agent",
+  "appId": "com.kpedenu.ai",
+  "appName": "Kpedenu AI",
   "webDir": "www",
   "server": {
     "androidScheme": "http"
