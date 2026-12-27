@@ -243,25 +243,25 @@ const OS_GUIDES = {
   windows: {
     title: "Windows Install (x64)",
     label: "PowerShell Quick Start (Run from Source)",
-    cmd: "git clone https://github.com/immanuelpromise18-oss/openskill-agent.git; npm --prefix openskill-agent/shell start",
-    note: "To build a local Windows .exe installer yourself, run: npm --prefix openskill-agent/shell run dist",
+    cmd: "git clone https://github.com/immanuelpromise18-oss/kpedenu-ai.git; npm --prefix kpedenu-ai/shell start",
+    note: "To build a local Windows .exe installer yourself, run: npm --prefix kpedenu-ai/shell run dist",
   },
   mac: {
     title: "macOS Install (Apple Silicon & Intel)",
     label: "Terminal Quick Start (Run from Source)",
-    cmd: "git clone https://github.com/immanuelpromise18-oss/openskill-agent.git && npm --prefix openskill-agent/shell start",
-    note: "To build a local .dmg installer on macOS, run: npm --prefix openskill-agent/shell run dist",
+    cmd: "git clone https://github.com/immanuelpromise18-oss/kpedenu-ai.git && npm --prefix kpedenu-ai/shell start",
+    note: "To build a local .dmg installer on macOS, run: npm --prefix kpedenu-ai/shell run dist",
   },
   linux: {
     title: "Linux Install (AppImage & .deb)",
     label: "Terminal Quick Start (Run from Source)",
-    cmd: "git clone https://github.com/immanuelpromise18-oss/openskill-agent.git && npm --prefix openskill-agent/shell start",
-    note: "Or build a local .AppImage / .deb with: npm --prefix openskill-agent/shell run dist",
+    cmd: "git clone https://github.com/immanuelpromise18-oss/kpedenu-ai.git && npm --prefix kpedenu-ai/shell start",
+    note: "Or build a local .AppImage / .deb with: npm --prefix kpedenu-ai/shell run dist",
   },
   android: {
     title: "Android APK & Offline Wi-Fi PWA",
     label: "Build APK with Capacitor (or pair via QR in Desktop Duet Hub)",
-    cmd: "npm --prefix openskill-agent/mobile install && npx --prefix openskill-agent/mobile cap sync android",
+    cmd: "npm --prefix kpedenu-ai/mobile install && npx --prefix kpedenu-ai/mobile cap sync android",
     note: "Tip: Open Desktop Duet Hub -> Phone (TG / WA) and scan the Offline Wi-Fi QR to install the Android PWA immediately with zero build steps.",
   },
 };
@@ -626,7 +626,7 @@ function matchAssetUrl(assets, osKey) {
   return "";
 }
 
-fetch("https://api.github.com/repos/immanuelpromise18-oss/openskill-agent/releases/latest", {
+fetch("https://api.github.com/repos/immanuelpromise18-oss/kpedenu-ai/releases/latest", {
   headers: { Accept: "application/vnd.github+json" },
 })
   .then((res) => (res.ok ? res.json() : null))

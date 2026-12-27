@@ -2,9 +2,9 @@
 
 > *Kpedenu* (Ewe: *kpeɖeŋu* — "Helper / Support").
 
-- **Live Website:** https://immanuelpromise18-oss.github.io/openskill-agent/
-- **Mobile Web App (PWA):** https://immanuelpromise18-oss.github.io/openskill-agent/app/
-- **Cross-Platform Releases (Windows / macOS / Linux / Android APK):** https://github.com/immanuelpromise18-oss/openskill-agent/releases
+- **Live Website:** https://immanuelpromise18-oss.github.io/kpedenu-ai/
+- **Mobile Web App (PWA):** https://immanuelpromise18-oss.github.io/kpedenu-ai/app/
+- **Cross-Platform Releases (Windows / macOS / Linux / Android APK):** https://github.com/immanuelpromise18-oss/kpedenu-ai/releases
 
 A free, self-hosted, offline-first cross-platform desktop AI partner (Windows, macOS, Linux) with a **Python 3.12+ agent engine**, **Electron desktop shell** (M2), **OmniRoute + automatic offline Ollama failover**, **Sentinel approval safety**, **SQLite + FTS5 memory**, **progressive-disclosure `SKILL.md` skills**, **desktop hands** (M4), **voice & creative studio** (M5), and an **Agent Factory** (M6).
 

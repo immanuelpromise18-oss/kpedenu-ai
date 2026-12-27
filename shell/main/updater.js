@@ -155,7 +155,7 @@ class AppUpdater extends EventEmitter {
   constructor(options = {}) {
     super();
     this.repoOwner = options.repoOwner || "immanuelpromise18-oss";
-    this.repoName = options.repoName || "openskill-agent";
+    this.repoName = options.repoName || "kpedenu-ai";
     this.updatesDir = options.updatesDir || path.join(os.homedir(), ".kpedenu-ai", "updates");
     this.updateUrl =
       options.updateUrl ||

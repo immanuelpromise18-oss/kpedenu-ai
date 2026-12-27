@@ -53,7 +53,7 @@ test("downloads update silently in background and defers apply while user is bus
         res.end(
           JSON.stringify({
             tag_name: "v1.0.3",
-            html_url: "https://github.com/immanuelpromise18-oss/openskill-agent/releases/tag/v1.0.3",
+            html_url: "https://github.com/immanuelpromise18-oss/kpedenu-ai/releases/tag/v1.0.3",
             body: "Silent updates and faster startup.",
             assets: [
               {
