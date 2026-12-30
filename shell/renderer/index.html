@@ -85,6 +85,7 @@
       <div class="panel sidebar-footer">
         <div class="hint">Emergency Stop <kbd>Ctrl+Shift+Esc</kbd></div>
         <button id="reloadBtn" class="btn secondary btn-block">Reload Skills &amp; Agents</button>
+        <button type="button" id="openFeedbackBtn" class="btn secondary btn-block">Send Feedback</button>
         <div class="update-row">
           <span id="updateStatusText" class="hint update-status-text">v1.0.2 · Up to date</span>
           <button type="button" id="checkUpdateBtn" class="btn ghost btn-xs" title="Check silently for updates">Check</button>
@@ -401,6 +402,60 @@
           <button type="button" id="openExistingFolderBtn" class="btn ghost">Open Existing Folder...</button>
           <button type="button" id="cancelNewProjectBtn" class="btn secondary">Cancel</button>
           <button type="submit" id="confirmNewProjectBtn" class="btn primary">Create &amp; Open</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Voluntary User Feedback Modal -->
+  <div id="feedbackModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="feedbackModalTitle">
+    <div class="modal-card modal-card-accent feedback-modal-card">
+      <div class="modal-header">
+        <span class="badge info">USER FEEDBACK</span>
+        <button type="button" id="closeFeedbackBtn" class="btn ghost btn-sm" title="Close Feedback">&times;</button>
+      </div>
+      <h3 id="feedbackModalTitle">Share Your Experience</h3>
+      <p class="hint feedback-intro">Help us improve Kpedenu AI. Feedback is completely voluntary and saved locally — nothing is sent without your action.</p>
+      <form id="feedbackForm" class="project-form">
+        <div class="form-field">
+          <span class="form-label">How is your experience so far?</span>
+          <div class="rating-row" id="feedbackRatingRow" role="group" aria-label="Rating">
+            <button type="button" class="rating-pill" data-rating="1" aria-pressed="false">1 ★</button>
+            <button type="button" class="rating-pill" data-rating="2" aria-pressed="false">2 ★</button>
+            <button type="button" class="rating-pill" data-rating="3" aria-pressed="false">3 ★</button>
+            <button type="button" class="rating-pill" data-rating="4" aria-pressed="false">4 ★</button>
+            <button type="button" class="rating-pill active" data-rating="5" aria-pressed="true">5 ★</button>
+          </div>
+        </div>
+        <label class="form-field">
+          <span class="form-label">Category</span>
+          <select id="feedbackCategory" class="select-input">
+            <option value="experience">General Experience</option>
+            <option value="feature">Feature Idea</option>
+            <option value="bug">Bug Report</option>
+            <option value="performance">Speed &amp; Performance</option>
+          </select>
+        </label>
+        <label class="form-field">
+          <span class="form-label">Your Comments</span>
+          <textarea id="feedbackMessage" class="text-input feedback-textarea" rows="4" maxlength="2000" placeholder="What's working well, or what should we improve?" required></textarea>
+        </label>
+        <label class="form-field">
+          <span class="form-label">Contact (optional — leave blank to stay anonymous)</span>
+          <input type="text" id="feedbackContact" class="text-input" maxlength="160" placeholder="Name, Email, or WhatsApp (optional)" />
+        </label>
+        <label class="feedback-checkbox">
+          <input type="checkbox" id="feedbackDiagnostics" />
+          <span>Include app version (v1.0.2) &amp; OS type only (no location or personal data)</span>
+        </label>
+        <div id="feedbackError" class="feedback-status err hidden" role="alert"></div>
+        <div id="feedbackSuccess" class="feedback-status ok hidden" role="status">
+          <span id="feedbackSuccessText">Thank you! Your feedback has been saved.</span>
+          <button type="button" id="feedbackGithubBtn" class="btn secondary btn-xs">Send via GitHub Issues</button>
+        </div>
+        <div class="modal-actions modal-actions-wrap">
+          <button type="button" id="cancelFeedbackBtn" class="btn secondary">Close</button>
+          <button type="submit" id="submitFeedbackBtn" class="btn primary">Submit Feedback</button>
         </div>
       </form>
     </div>

@@ -117,3 +117,72 @@ test("downloads update silently in background and defers apply while user is bus
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("background update download never interrupts an active user session", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "kpedenu-upd-quiet-"));
+  const dummyBytes = Buffer.from("#!/bin/sh\necho kpedenu-1.0.4\n");
+  let server;
+  try {
+    server = http.createServer((req, res) => {
+      if (req.url === "/latest") {
+        const port = server.address().port;
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            tag_name: "v1.0.4",
+            html_url: "https://github.com/immanuelpromise18-oss/kpedenu-ai/releases/tag/v1.0.4",
+            body: "Quiet background release.",
+            assets: [
+              {
+                name: "Kpedenu-AI-1.0.4.AppImage",
+                browser_download_url: `http://127.0.0.1:${port}/Kpedenu-AI-1.0.4.AppImage`,
+              },
+            ],
+          })
+        );
+        return;
+      }
+      if (req.url === "/Kpedenu-AI-1.0.4.AppImage") {
+        res.writeHead(200, {
+          "Content-Type": "application/octet-stream",
+          "Content-Length": String(dummyBytes.length),
+        });
+        res.end(dummyBytes);
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = server.address().port;
+
+    let applyCalls = 0;
+    const updater = new AppUpdater({
+      currentVersion: "1.0.2",
+      updatesDir: tmpDir,
+      updateUrl: `http://127.0.0.1:${port}/latest`,
+      platform: "linux",
+      onApply: () => {
+        applyCalls += 1;
+      },
+    });
+
+    // Even when idle or busy, checkForUpdates NEVER auto-restarts or calls onApply
+    const checked = await updater.checkForUpdates();
+    assert.equal(checked.status, "ready");
+    assert.equal(checked.applyOnQuit, true);
+    assert.equal(applyCalls, 0);
+
+    // Dismissing ("On restart") hides the notice while keeping the update staged
+    const deferred = updater.deferToNextRestart();
+    assert.equal(deferred.dismissed, true);
+    assert.equal(deferred.applyOnQuit, true);
+    assert.equal(applyCalls, 0);
+    assert.ok(fs.existsSync(path.join(tmpDir, "pending.json")));
+    updater.stop();
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

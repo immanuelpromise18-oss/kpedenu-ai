@@ -5,6 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const readline = require("node:readline");
 const { AppUpdater } = require("./updater");
+const { submitFeedback, listFeedback } = require("./feedback");
 const pkgInfo = require("../package.json");
 
 let mainWindow = null;
@@ -504,6 +505,17 @@ ipcMain.handle("updater:applyNow", () => {
 ipcMain.handle("updater:deferToQuit", () => {
   if (!appUpdater) return { ok: false };
   return { ok: true, state: appUpdater.deferToNextRestart() };
+});
+
+ipcMain.handle("feedback:submit", async (_ev, payload) => {
+  return submitFeedback(payload, {
+    appVersion: pkgInfo.version || "1.0.2",
+    platform: process.platform,
+  });
+});
+
+ipcMain.handle("feedback:list", () => {
+  return listFeedback();
 });
 
 function launchStagedUpdate(state) {

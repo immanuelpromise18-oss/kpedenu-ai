@@ -28,8 +28,10 @@ jobs:
           PYTHONPATH=src python -m pytest tests -v
       - name: Run Node Bridge & JS Syntax Checks
         run: |
-          node --test shell/tests/bridge.test.js shell/tests/updater.test.js
+          node --test shell/tests/bridge.test.js shell/tests/updater.test.js shell/tests/feedback.test.js
           node --check shell/main/main.js
+          node --check shell/main/updater.js
+          node --check shell/main/feedback.js
           node --check shell/preload/preload.js
           node --check shell/renderer/app.js
           node --check website/app.js

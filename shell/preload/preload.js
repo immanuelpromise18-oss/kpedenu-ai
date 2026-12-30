@@ -52,6 +52,8 @@ contextBridge.exposeInMainWorld("myagent", {
   updaterCheckNow: () => ipcRenderer.invoke("updater:checkNow"),
   updaterApplyNow: () => ipcRenderer.invoke("updater:applyNow"),
   updaterDeferToQuit: () => ipcRenderer.invoke("updater:deferToQuit"),
+  submitFeedback: (payload) => ipcRenderer.invoke("feedback:submit", payload),
+  listFeedback: () => ipcRenderer.invoke("feedback:list"),
   onUpdaterState: (callback) => {
     const listener = (_ev, data) => callback(data);
     ipcRenderer.on("updater:state", listener);

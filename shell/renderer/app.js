@@ -1859,6 +1859,143 @@ if (window.myagent.updaterGetState) {
   window.myagent.updaterGetState().then(renderUpdaterState).catch(() => {});
 }
 
+// Voluntary, transparent User Feedback modal
+const openFeedbackBtn = document.getElementById("openFeedbackBtn");
+const feedbackModal = document.getElementById("feedbackModal");
+const closeFeedbackBtn = document.getElementById("closeFeedbackBtn");
+const cancelFeedbackBtn = document.getElementById("cancelFeedbackBtn");
+const feedbackForm = document.getElementById("feedbackForm");
+const feedbackCategory = document.getElementById("feedbackCategory");
+const feedbackMessage = document.getElementById("feedbackMessage");
+const feedbackContact = document.getElementById("feedbackContact");
+const feedbackDiagnostics = document.getElementById("feedbackDiagnostics");
+const feedbackError = document.getElementById("feedbackError");
+const feedbackSuccess = document.getElementById("feedbackSuccess");
+const feedbackSuccessText = document.getElementById("feedbackSuccessText");
+const feedbackGithubBtn = document.getElementById("feedbackGithubBtn");
+const submitFeedbackBtn = document.getElementById("submitFeedbackBtn");
+const feedbackRatingButtons = Array.from(document.querySelectorAll("#feedbackRatingRow .rating-pill"));
+
+let selectedFeedbackRating = 5;
+let lastFeedbackGithubUrl = "";
+
+function setFeedbackRating(rating) {
+  selectedFeedbackRating = rating;
+  feedbackRatingButtons.forEach((btn) => {
+    const active = Number.parseInt(btn.dataset.rating || "0", 10) === rating;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+}
+
+function openFeedbackModal() {
+  if (!feedbackModal) return;
+  if (feedbackError) {
+    feedbackError.textContent = "";
+    feedbackError.classList.add("hidden");
+  }
+  if (feedbackSuccess) feedbackSuccess.classList.add("hidden");
+  setFeedbackRating(selectedFeedbackRating || 5);
+  feedbackModal.classList.remove("hidden");
+  if (feedbackMessage) feedbackMessage.focus();
+}
+
+function closeFeedbackModal() {
+  if (feedbackModal) feedbackModal.classList.add("hidden");
+}
+
+feedbackRatingButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const val = Number.parseInt(btn.dataset.rating || "5", 10);
+    if (val >= 1 && val <= 5) setFeedbackRating(val);
+  });
+});
+
+if (openFeedbackBtn) openFeedbackBtn.addEventListener("click", openFeedbackModal);
+if (closeFeedbackBtn) closeFeedbackBtn.addEventListener("click", closeFeedbackModal);
+if (cancelFeedbackBtn) cancelFeedbackBtn.addEventListener("click", closeFeedbackModal);
+if (feedbackModal) {
+  feedbackModal.addEventListener("click", (ev) => {
+    if (ev.target === feedbackModal) closeFeedbackModal();
+  });
+}
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && feedbackModal && !feedbackModal.classList.contains("hidden")) {
+    closeFeedbackModal();
+  }
+});
+
+if (feedbackGithubBtn) {
+  feedbackGithubBtn.addEventListener("click", () => {
+    if (lastFeedbackGithubUrl && window.myagent.openExternal) {
+      window.myagent.openExternal(lastFeedbackGithubUrl);
+    }
+  });
+}
+
+if (feedbackForm) {
+  feedbackForm.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (feedbackError) {
+      feedbackError.textContent = "";
+      feedbackError.classList.add("hidden");
+    }
+    if (feedbackSuccess) feedbackSuccess.classList.add("hidden");
+
+    const message = String((feedbackMessage && feedbackMessage.value) || "").trim();
+    if (message.length < 3) {
+      if (feedbackError) {
+        feedbackError.textContent = "Please write at least a short comment (3+ characters).";
+        feedbackError.classList.remove("hidden");
+      }
+      return;
+    }
+
+    const payload = {
+      rating: selectedFeedbackRating,
+      category: feedbackCategory ? feedbackCategory.value : "experience",
+      message,
+      contact: feedbackContact ? feedbackContact.value.trim() : "",
+      includeDiagnostics: Boolean(feedbackDiagnostics && feedbackDiagnostics.checked),
+    };
+
+    if (submitFeedbackBtn) {
+      submitFeedbackBtn.disabled = true;
+      submitFeedbackBtn.textContent = "Saving...";
+    }
+    try {
+      const res = window.myagent.submitFeedback
+        ? await window.myagent.submitFeedback(payload)
+        : { ok: false, error: "Feedback handler unavailable." };
+      if (!res || !res.ok) {
+        if (feedbackError) {
+          feedbackError.textContent = (res && res.error) || "Could not save feedback.";
+          feedbackError.classList.remove("hidden");
+        }
+        return;
+      }
+      lastFeedbackGithubUrl = res.githubIssueUrl || "";
+      if (feedbackSuccessText) {
+        feedbackSuccessText.textContent = res.sentToWebhook
+          ? "Thank you! Feedback sent and saved locally."
+          : "Thank you! Saved locally — click below to also send via GitHub.";
+      }
+      if (feedbackSuccess) feedbackSuccess.classList.remove("hidden");
+      if (feedbackMessage) feedbackMessage.value = "";
+    } catch {
+      if (feedbackError) {
+        feedbackError.textContent = "Could not save feedback. Please try again.";
+        feedbackError.classList.remove("hidden");
+      }
+    } finally {
+      if (submitFeedbackBtn) {
+        submitFeedbackBtn.disabled = false;
+        submitFeedbackBtn.textContent = "Submit Feedback";
+      }
+    }
+  });
+}
+
 // Responsive sidebar drawer (tablet & phone viewports)
 (() => {
   const sidebarEl = document.querySelector(".sidebar");
