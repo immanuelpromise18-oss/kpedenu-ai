@@ -65,7 +65,7 @@ document.querySelectorAll(".studio-tab").forEach((tab) => {
 // Smart OS detection for primary CTA & download highlight
 function detectOS() {
   const ua = (navigator.userAgent || "").toLowerCase();
-  if (ua.includes("android")) return { key: "android", label: "Download for Android (.apk)" };
+  if (ua.includes("android")) return { key: "android", label: "Install for Android (1-Tap / APK)" };
   if (ua.includes("win")) return { key: "windows", label: "Download for Windows (.exe)" };
   if (ua.includes("mac")) return { key: "mac", label: "Download for macOS (.dmg)" };
   if (ua.includes("linux")) return { key: "linux", label: "Download for Linux (.AppImage)" };
@@ -137,7 +137,11 @@ document.querySelectorAll(".filter-pill").forEach((pill) => {
   pill.addEventListener("click", () => {
     activeCategory = pill.dataset.cat || "All";
     document.querySelectorAll(".filter-pill").forEach((p) => p.classList.toggle("active", p === pill));
-    renderSpecialists();
+    if (androidInstantInstallBtn) {
+  androidInstantInstallBtn.href = resolveMobilePwaHref();
+}
+
+renderSpecialists();
   });
 });
 
@@ -188,7 +192,11 @@ document.querySelectorAll(".mini-spec[data-spec-id]").forEach((mini) => {
     activeCategory = "All";
     if (searchInput) searchInput.value = "";
     document.querySelectorAll(".filter-pill").forEach((p) => p.classList.toggle("active", p.dataset.cat === "All"));
-    renderSpecialists();
+    if (androidInstantInstallBtn) {
+  androidInstantInstallBtn.href = resolveMobilePwaHref();
+}
+
+renderSpecialists();
     currentPromptText = spec.prompt;
     if (promptSpecName) promptSpecName.textContent = `Sample Prompt · ${spec.name} (${spec.id})`;
     if (promptSpecText) promptSpecText.textContent = spec.prompt;
@@ -259,10 +267,10 @@ const OS_GUIDES = {
     note: "Or build a local .AppImage / .deb with: npm --prefix kpedenu-ai/shell run dist",
   },
   android: {
-    title: "Android APK & Offline Wi-Fi PWA",
-    label: "Build APK with Capacitor (or pair via QR in Desktop Duet Hub)",
+    title: "Android (1-Tap App & .apk)",
+    label: "For developers: build APK locally",
     cmd: "npm --prefix kpedenu-ai/mobile install && npx --prefix kpedenu-ai/mobile cap sync android",
-    note: "Tip: Open Desktop Duet Hub -> Phone (TG / WA) and scan the Offline Wi-Fi QR to install the Android PWA immediately with zero build steps.",
+    note: "Fastest option: tap 'Install Android App in 1 Tap' above to add Kpedenu AI to your Home Screen with zero Android security popups and automatic updates.",
   },
 };
 
@@ -301,6 +309,9 @@ const directDownloadWrap = document.getElementById("directDownloadWrap");
 const directDownloadLink = document.getElementById("directDownloadLink");
 const openMobilePwaWrap = document.getElementById("openMobilePwaWrap");
 const openMobilePwaBtn = document.getElementById("openMobilePwaBtn");
+const androidEasyGuide = document.getElementById("androidEasyGuide");
+const modalCmdBlock = document.getElementById("modalCmdBlock");
+const androidInstantInstallBtn = document.getElementById("androidInstantInstallBtn");
 const releasePendingNotice = document.getElementById("releasePendingNotice");
 
 const liveAssetUrls = {};
@@ -457,21 +468,29 @@ function showUnlockedDownload(osKey, autoTrigger = false) {
       : "Your download is unlocked.";
   }
 
+  const isAndroid = activeOsKey === "android";
   if (directDownloadWrap && directDownloadLink) {
     if (liveUrl) {
       directDownloadLink.href = liveUrl;
-      directDownloadLink.textContent = `Download ${guide.title}`;
+      directDownloadLink.textContent = isAndroid ? "Download Android .apk (v1.0.2)" : `Download ${guide.title}`;
+      directDownloadLink.className = isAndroid ? "btn btn-secondary btn-block" : "btn btn-primary btn-block";
       directDownloadWrap.classList.remove("hidden");
     } else {
       directDownloadWrap.classList.add("hidden");
     }
   }
   if (releasePendingNotice) {
-    releasePendingNotice.classList.toggle("hidden", Boolean(liveUrl));
+    releasePendingNotice.classList.toggle("hidden", Boolean(liveUrl) || isAndroid);
   }
   if (openMobilePwaWrap && openMobilePwaBtn) {
     openMobilePwaBtn.href = resolveMobilePwaHref();
-    openMobilePwaWrap.classList.toggle("hidden", activeOsKey !== "android");
+    openMobilePwaWrap.classList.toggle("hidden", !isAndroid);
+  }
+  if (androidEasyGuide) {
+    androidEasyGuide.classList.toggle("hidden", !isAndroid);
+  }
+  if (modalCmdBlock) {
+    modalCmdBlock.classList.toggle("hidden", isAndroid);
   }
 
   if (downloadModalCmdLabel) downloadModalCmdLabel.textContent = guide.label;
@@ -643,5 +662,9 @@ fetch("https://api.github.com/repos/immanuelpromise18-oss/kpedenu-ai/releases/la
     });
   })
   .catch(() => {});
+
+if (androidInstantInstallBtn) {
+  androidInstantInstallBtn.href = resolveMobilePwaHref();
+}
 
 renderSpecialists();

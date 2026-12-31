@@ -315,6 +315,75 @@ populateAgents();
 refreshHeader();
 renderInitial();
 
+// 1-Tap Android / Mobile PWA Install Prompt
+(function setupInstallPrompt() {
+  const banner = document.getElementById("installBanner");
+  const installBtn = document.getElementById("installAppBtn");
+  const dismissBtn = document.getElementById("dismissInstallBtn");
+  const hintEl = document.getElementById("installBannerHint");
+  if (!banner || !installBtn) return;
+
+  const isStandalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true ||
+    Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  if (isStandalone) return;
+
+  let deferredPrompt = null;
+  const dismissed = localStorage.getItem("kpedenu_install_dismissed") === "1";
+  const ua = String(navigator.userAgent || "").toLowerCase();
+  const isMobile = /android|iphone|ipad|ipod/i.test(ua);
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    if (!dismissed) banner.classList.remove("hidden");
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredPrompt = null;
+    banner.classList.add("hidden");
+    addBubble("system", "Kpedenu AI installed! You can now open it anytime from your Home Screen.");
+  });
+
+  // On mobile browsers where beforeinstallprompt doesn't fire (iOS Safari, Samsung Internet, Firefox),
+  // still show the helpful 1-line install banner unless dismissed.
+  if (isMobile && !dismissed) {
+    setTimeout(() => {
+      if (!deferredPrompt && !isStandalone) {
+        if (/iphone|ipad|ipod/i.test(ua) && hintEl) {
+          hintEl.textContent = "Tap Share (↑) then 'Add to Home Screen' for the full app.";
+        }
+        banner.classList.remove("hidden");
+      }
+    }, 1200);
+  }
+
+  installBtn.addEventListener("click", async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      try {
+        const choice = await deferredPrompt.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          banner.classList.add("hidden");
+        }
+      } catch {}
+      deferredPrompt = null;
+    } else if (/iphone|ipad|ipod/i.test(ua)) {
+      addBubble("system", "To install on iPhone/iPad: tap the Safari Share button (↑), then tap 'Add to Home Screen'.");
+    } else {
+      addBubble("system", "To install on Android: tap Chrome's menu (⋮) in the top right, then tap 'Install app' or 'Add to Home screen'.");
+    }
+  });
+
+  if (dismissBtn) {
+    dismissBtn.addEventListener("click", () => {
+      banner.classList.add("hidden");
+      try { localStorage.setItem("kpedenu_install_dismissed", "1"); } catch {}
+    });
+  }
+})();
+
 // Register offline-first Service Worker & non-interrupting update notification
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});

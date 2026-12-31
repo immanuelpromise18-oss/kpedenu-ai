@@ -378,11 +378,14 @@
         <article class="dl-card" data-os="android">
           <div class="dl-header-row">
             <div class="dl-os">Android</div>
-            <span class="dl-live-badge hidden" data-badge-os="android">Direct Download Ready</span>
+            <span class="dl-live-badge" data-badge-os="android">1-Tap Install Ready</span>
           </div>
-          <div class="dl-format">APK &amp; Offline Wi-Fi PWA</div>
-          <p>Standalone API mode or Laptop Companion mode with all 28 specialists.</p>
-          <a href="https://github.com/immanuelpromise18-oss/kpedenu-ai/releases" data-download-os="android" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block">Download .apk</a>
+          <div class="dl-format">1-Tap Web App (No Warnings) &amp; APK</div>
+          <p>Install straight to your Home Screen in 1 tap (recommended), or download the standalone Android <code>.apk</code>.</p>
+          <div class="dl-btn-stack">
+            <a id="androidInstantInstallBtn" href="./app/" class="btn btn-primary btn-block">Install App (1-Tap, Easiest)</a>
+            <a href="https://github.com/immanuelpromise18-oss/kpedenu-ai/releases" data-download-os="android" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-block">Download Android .apk</a>
+          </div>
         </article>
       </div>
 
@@ -523,18 +526,33 @@
           <button type="button" id="editLeadBtn" class="lead-edit-btn">Change details</button>
         </div>
 
+        <div id="openMobilePwaWrap" class="hidden">
+          <a id="openMobilePwaBtn" href="./app/" class="btn btn-primary btn-block">Install Android App in 1 Tap (No Warnings)</a>
+        </div>
+
         <div id="directDownloadWrap" class="hidden">
           <a id="directDownloadLink" href="#" class="btn btn-primary btn-block" download>Download Now</a>
         </div>
 
-        <div id="openMobilePwaWrap" class="hidden">
-          <a id="openMobilePwaBtn" href="../mobile/www/" class="btn btn-secondary btn-block">Open Mobile Web App (Install PWA Now)</a>
+        <div id="androidEasyGuide" class="android-easy-guide hidden">
+          <div class="android-steps">
+            <span class="modal-label">How to install the Android .apk (takes 20 seconds)</span>
+            <ol>
+              <li>Tap <strong>Download Android .apk</strong> above to save <code>KpedenuAI-v1.0.2-android.apk</code>.</li>
+              <li>Open the downloaded file from your top notification bar or <strong>Files → Downloads</strong>.</li>
+              <li>If Android asks, tap <strong>Settings → Allow from this source</strong> (one-time), then tap <strong>Install</strong>.</li>
+            </ol>
+          </div>
+          <div class="android-qr-box">
+            <img src="assets/android-qr.svg" alt="QR code to install Kpedenu AI on Android" width="96" height="96" />
+            <span><strong>On a computer?</strong> Scan with your phone camera to open &amp; install in 1 tap.</span>
+          </div>
         </div>
 
         <div id="releasePendingNotice" class="modal-notice">
           Prebuilt installers publish automatically on GitHub Releases after running <code>git push -u origin main --tags</code>. Use the ready command below right now:
         </div>
-        <div class="modal-block">
+        <div id="modalCmdBlock" class="modal-block">
           <span class="modal-label" id="downloadModalCmdLabel">Run / Build Command</span>
           <div class="code-copy-row">
             <code id="downloadModalCmd"></code>

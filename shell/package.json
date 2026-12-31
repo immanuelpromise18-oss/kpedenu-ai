@@ -2,6 +2,8 @@
   "name": "kpedenu-ai-shell",
   "version": "1.0.2",
   "description": "Kpedenu AI cross-platform Electron desktop shell",
+  "homepage": "https://immanuelpromise18-oss.github.io/kpedenu-ai/",
+  "author": "IMMANUEL Promise <immanuelpromise18@gmail.com>",
   "main": "main/main.js",
   "scripts": {
     "start": "electron .",

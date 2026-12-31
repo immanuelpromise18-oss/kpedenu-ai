@@ -1,10 +1,12 @@
-const CACHE_NAME = "kpedenu-mobile-v102";
+const CACHE_NAME = "kpedenu-mobile-v102-2";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./icon.svg",
+  "./icon-192.png",
+  "./icon-512.png",
   "./manifest.json",
 ];
 

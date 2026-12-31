@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#080a10" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Kpedenu AI v1.0.2</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -26,6 +27,17 @@
       <button type="button" id="clearBtn" class="btn ghost">Clear</button>
     </div>
   </header>
+
+  <div id="installBanner" class="install-banner hidden" role="region" aria-label="Install Kpedenu AI app">
+    <div class="install-banner-copy">
+      <strong>Install Kpedenu AI on your phone</strong>
+      <span id="installBannerHint">1-tap home screen app — no APK warnings, updates automatically.</span>
+    </div>
+    <div class="install-banner-actions">
+      <button type="button" id="installAppBtn" class="btn primary btn-compact">Install App</button>
+      <button type="button" id="dismissInstallBtn" class="btn ghost btn-compact" aria-label="Dismiss">&times;</button>
+    </div>
+  </div>
 
   <main id="chat"></main>
 

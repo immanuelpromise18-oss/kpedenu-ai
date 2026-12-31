@@ -134,6 +134,26 @@ select, input, textarea, button { font: inherit; }
   color: #fff;
   border-color: transparent;
 }
+.install-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(15, 19, 31, 0.96));
+  border-bottom: 1px solid var(--gold-border);
+}
+.install-banner.hidden { display: none; }
+.install-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.install-banner-copy strong { font-size: 13px; color: #fde68a; }
+.install-banner-copy span { font-size: 11.5px; color: var(--text-2); line-height: 1.35; }
+.install-banner-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.btn-compact { min-height: 34px; padding: 6px 11px; font-size: 12px; }
 #chat {
   flex: 1;
   width: 100%;
