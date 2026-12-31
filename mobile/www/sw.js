@@ -1,4 +1,4 @@
-const CACHE_NAME = "kpedenu-mobile-v102-2";
+const CACHE_NAME = "kpedenu-mobile-v102-3";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
@@ -8,6 +8,7 @@ const PRECACHE_ASSETS = [
   "./icon-192.png",
   "./icon-512.png",
   "./manifest.json",
+  "./vendor/wllama/index.min.js",
 ];
 
 self.addEventListener("install", (event) => {

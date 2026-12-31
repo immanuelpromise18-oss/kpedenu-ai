@@ -18,7 +18,7 @@
         <h1>Kpedenu AI</h1>
         <span class="ver">v1.0.2</span>
       </div>
-      <span id="modePill" class="mode-pill">Standalone</span>
+      <span id="modePill" class="mode-pill">Built-In AI</span>
     </div>
     <div class="controls">
       <select id="agentSelect" class="select-input" aria-label="Specialist Agent"></select>
@@ -39,6 +39,14 @@
     </div>
   </div>
 
+  <div id="brainProgressWrap" class="brain-progress hidden" role="status" aria-live="polite">
+    <div class="brain-progress-top">
+      <span id="brainProgressLabel">Preparing Built-In AI...</span>
+      <span id="brainProgressPct">0%</span>
+    </div>
+    <div class="brain-progress-track"><div id="brainProgressFill" class="brain-progress-fill"></div></div>
+  </div>
+
   <main id="chat"></main>
 
   <footer>
@@ -55,14 +63,30 @@
         <button type="button" id="closeSettingsBtn" class="btn ghost">&times;</button>
       </div>
       <label class="field">
-        <span>Connection Mode</span>
+        <span>AI Engine Mode</span>
         <select id="modeSelect" class="select-input">
-          <option value="standalone">Standalone (No Laptop Needed — Free API)</option>
+          <option value="builtin">Built-In On-Device AI (No API Key — Default)</option>
+          <option value="standalone">Custom Cloud API (Gemini / OpenRouter / Groq)</option>
           <option value="companion">Laptop Companion (Connect to PC / Mac / Linux)</option>
         </select>
       </label>
 
-      <div id="standaloneFields" class="field">
+      <div id="builtinFields" class="field">
+        <label class="field">
+          <span>Built-In Model (Runs Privately on Your Phone)</span>
+          <select id="builtinModelSelect" class="select-input">
+            <option value="qwen25-0.5b">Kpedenu Mobile — Qwen2.5-0.5B (~398 MB · Recommended)</option>
+            <option value="smollm2-360m">Kpedenu Lite — SmolLM2-360M (~258 MB · Fastest / Low RAM)</option>
+          </select>
+        </label>
+        <div class="hint">Zero API key, zero account required. Downloads once into phone storage and then works completely offline.</div>
+        <div class="builtin-actions">
+          <button type="button" id="preloadBrainBtn" class="btn">Download / Warm Up Model Now</button>
+          <button type="button" id="clearBrainCacheBtn" class="btn ghost">Clear Model Cache</button>
+        </div>
+      </div>
+
+      <div id="standaloneFields" class="field hidden">
         <label class="field">
           <span>API Base URL (OpenAI-compatible / Gemini)</span>
           <input id="apiBaseInput" class="text-input" type="url" placeholder="https://generativelanguage.googleapis.com/v1beta/openai" />

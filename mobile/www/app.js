@@ -31,8 +31,24 @@ const SPECIALISTS = [
   { id: "compliance-officer", name: "Legal Team — Compliance & IP", role: "Privacy/data checklists, open-source license review, and copyright/attribution guidance." },
 ];
 
+const BUILTIN_MODELS = {
+  "qwen25-0.5b": {
+    id: "qwen25-0.5b",
+    name: "Kpedenu Mobile (Qwen2.5-0.5B)",
+    sizeLabel: "~398 MB",
+    url: "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+  },
+  "smollm2-360m": {
+    id: "smollm2-360m",
+    name: "Kpedenu Lite (SmolLM2-360M)",
+    sizeLabel: "~258 MB",
+    url: "https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf",
+  },
+};
+
 const DEFAULT_SETTINGS = {
-  mode: "standalone",
+  mode: "builtin",
+  builtinModel: "qwen25-0.5b",
   apiBase: "https://generativelanguage.googleapis.com/v1beta/openai",
   model: "gemini-2.5-flash",
   apiKey: "",
@@ -43,7 +59,15 @@ const DEFAULT_SETTINGS = {
 function loadSettings() {
   try {
     const raw = localStorage.getItem("kpedenu_mobile_settings") || localStorage.getItem("openskill_mobile_settings") || "{}";
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw)) };
+    const parsed = { ...DEFAULT_SETTINGS, ...(JSON.parse(raw)) };
+    // Auto-upgrade users from earlier v1.0.2 installs who had no API key saved
+    if (parsed.mode === "standalone" && !String(parsed.apiKey || "").trim()) {
+      parsed.mode = "builtin";
+    }
+    if (!BUILTIN_MODELS[parsed.builtinModel]) {
+      parsed.builtinModel = DEFAULT_SETTINGS.builtinModel;
+    }
+    return parsed;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -70,6 +94,10 @@ function saveHistory(arr) {
 let settings = loadSettings();
 let history = loadHistory();
 let recognition = null;
+let wllamaInstance = null;
+let loadedBuiltinModelId = "";
+let brainLoadPromise = null;
+let isGenerating = false;
 
 const chatEl = document.getElementById("chat");
 const agentSelect = document.getElementById("agentSelect");
@@ -83,6 +111,14 @@ const settingsBtn = document.getElementById("settingsBtn");
 const settingsModal = document.getElementById("settingsModal");
 const closeSettingsBtn = document.getElementById("closeSettingsBtn");
 const modeSelect = document.getElementById("modeSelect");
+const builtinFields = document.getElementById("builtinFields");
+const builtinModelSelect = document.getElementById("builtinModelSelect");
+const preloadBrainBtn = document.getElementById("preloadBrainBtn");
+const clearBrainCacheBtn = document.getElementById("clearBrainCacheBtn");
+const brainProgressWrap = document.getElementById("brainProgressWrap");
+const brainProgressLabel = document.getElementById("brainProgressLabel");
+const brainProgressPct = document.getElementById("brainProgressPct");
+const brainProgressFill = document.getElementById("brainProgressFill");
 const standaloneFields = document.getElementById("standaloneFields");
 const companionFields = document.getElementById("companionFields");
 const apiBaseInput = document.getElementById("apiBaseInput");
@@ -131,23 +167,143 @@ function parseCompanion(rawUrl) {
 }
 
 function syncModeUI() {
-  const isCompanion = modeSelect.value === "companion";
-  standaloneFields.classList.toggle("hidden", isCompanion);
-  companionFields.classList.toggle("hidden", !isCompanion);
+  const m = modeSelect.value;
+  if (builtinFields) builtinFields.classList.toggle("hidden", m !== "builtin");
+  standaloneFields.classList.toggle("hidden", m !== "standalone");
+  companionFields.classList.toggle("hidden", m !== "companion");
 }
 
 function refreshHeader() {
-  modePill.textContent = settings.mode === "companion" ? "Companion" : "Standalone";
+  if (settings.mode === "companion") {
+    modePill.textContent = "Companion";
+  } else if (settings.mode === "standalone") {
+    modePill.textContent = "Cloud API";
+  } else {
+    modePill.textContent = loadedBuiltinModelId ? "Built-In AI ✓" : "Built-In AI";
+  }
+}
+
+function setBrainProgress(visible, label = "", pct = 0) {
+  if (!brainProgressWrap) return;
+  brainProgressWrap.classList.toggle("hidden", !visible);
+  if (brainProgressLabel && label) brainProgressLabel.textContent = label;
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  if (brainProgressPct) brainProgressPct.textContent = `${clamped}%`;
+  if (brainProgressFill) brainProgressFill.style.width = `${clamped}%`;
+}
+
+function getSelectedBuiltinModel() {
+  return BUILTIN_MODELS[settings.builtinModel] || BUILTIN_MODELS["qwen25-0.5b"];
+}
+
+async function ensureBuiltinBrain() {
+  const modelCfg = getSelectedBuiltinModel();
+  if (wllamaInstance && wllamaInstance.isModelLoaded() && loadedBuiltinModelId === modelCfg.id) {
+    return wllamaInstance;
+  }
+  if (brainLoadPromise) return brainLoadPromise;
+
+  brainLoadPromise = (async () => {
+    try {
+      setBrainProgress(true, `Starting ${modelCfg.name}...`, 2);
+      const mod = await import("./vendor/wllama/index.min.js");
+      const WllamaCtor = mod.Wllama;
+      const logger = mod.LoggerWithoutDebug || console;
+      if (wllamaInstance) {
+        try { await wllamaInstance.exit(); } catch {}
+        wllamaInstance = null;
+        loadedBuiltinModelId = "";
+      }
+      const wasmUrl = new URL("./vendor/wllama/wllama.wasm", window.location.href).href;
+      const instance = new WllamaCtor(
+        { default: wasmUrl },
+        { allowOffline: true, suppressNativeLog: true, logger }
+      );
+      if (typeof instance.setCompat === "function") {
+        instance.setCompat("default");
+      }
+
+      await instance.loadModelFromUrl(modelCfg.url, {
+        useCache: true,
+        n_ctx: 2048,
+        n_batch: 128,
+        n_gpu_layers: 0,
+        progressCallback: ({ loaded, total }) => {
+          if (total > 0) {
+            const pct = (loaded / total) * 100;
+            const mbDone = (loaded / (1024 * 1024)).toFixed(0);
+            const mbTotal = (total / (1024 * 1024)).toFixed(0);
+            setBrainProgress(
+              true,
+              pct >= 99
+                ? `Loading ${modelCfg.name} into memory...`
+                : `Downloading ${modelCfg.name} (${mbDone}/${mbTotal} MB — 1-time only)`,
+              pct
+            );
+          }
+        },
+      });
+
+      wllamaInstance = instance;
+      loadedBuiltinModelId = modelCfg.id;
+      refreshHeader();
+      setBrainProgress(false);
+      return wllamaInstance;
+    } catch (err) {
+      setBrainProgress(false);
+      throw err;
+    } finally {
+      brainLoadPromise = null;
+    }
+  })();
+
+  return brainLoadPromise;
+}
+
+async function callBuiltin(text, agentId, onStreamText) {
+  const brain = await ensureBuiltinBrain();
+  const spec = SPECIALISTS.find((a) => a.id === agentId) || SPECIALISTS[0];
+  const msgs = [
+    {
+      role: "system",
+      content: `You are Kpedenu AI — ${spec.name}. ${spec.role} Give clear, helpful, concise answers. Never invent fake phone numbers or fake statistics.`,
+    },
+    ...history.slice(-7),
+  ];
+
+  const stream = await brain.createChatCompletion({
+    messages: msgs,
+    max_tokens: 384,
+    temperature: 0.5,
+    top_p: 0.9,
+    stream: true,
+  });
+
+  let fullText = "";
+  for await (const chunk of stream) {
+    const delta = chunk && chunk.choices && chunk.choices[0] && chunk.choices[0].delta && chunk.choices[0].delta.content;
+    if (delta) {
+      fullText += delta;
+      if (typeof onStreamText === "function") onStreamText(fullText);
+    }
+  }
+  return fullText.trim();
 }
 
 function renderInitial() {
   chatEl.innerHTML = "";
   if (history.length) {
     for (const m of history) addBubble(m.role, m.content, false);
+  } else if (settings.mode === "builtin") {
+    const m = getSelectedBuiltinModel();
+    addBubble(
+      "system",
+      `Kpedenu AI v${VERSION} ready (${SPECIALISTS.length} specialists · No API Key Needed). Just type your message! First chat downloads ${m.name} (${m.sizeLabel}) once and saves it on your phone for offline use.`
+    );
   } else {
     addBubble(
       "system",
-      `Kpedenu AI v${VERSION} ready (${SPECIALISTS.length} specialists). Open Settings to add a free Gemini API key or pair with your laptop!`
+      `Kpedenu AI v${VERSION} ready (${SPECIALISTS.length} specialists). Open Settings anytime to switch between Built-In On-Device AI, Cloud API, or Laptop Companion.`
     );
   }
 }
@@ -175,8 +331,7 @@ async function callStandalone(text, agentId) {
       role: "system",
       content: `You are Kpedenu AI — ${spec.name}. ${spec.role} Be concise, warm, accurate, and never fabricate real contact details or statistics.`,
     },
-    ...history.slice(-10),
-    { role: "user", content: text },
+    ...history.slice(-11),
   ];
   const res = await fetch(`${base}/chat/completions`, {
     method: "POST",
@@ -196,26 +351,60 @@ async function callStandalone(text, agentId) {
 }
 
 async function handleSend() {
+  if (isGenerating) return;
   const text = inputEl.value.trim();
   if (!text) return;
+  isGenerating = true;
+  sendBtn.disabled = true;
   inputEl.value = "";
   addBubble("user", text, true);
   const wait = document.createElement("div");
   wait.className = "msg system";
-  wait.textContent = "Thinking...";
+  wait.textContent =
+    settings.mode === "builtin" && !loadedBuiltinModelId
+      ? "Downloading & loading Built-In AI (one-time setup)..."
+      : "Thinking...";
   chatEl.appendChild(wait);
   chatEl.scrollTop = chatEl.scrollHeight;
+  let streamBubble = null;
   try {
-    const reply =
-      settings.mode === "companion"
-        ? await callCompanion(text, agentSelect.value)
-        : await callStandalone(text, agentSelect.value);
-    wait.remove();
-    addBubble("assistant", reply || "(no response)", true);
+    let reply = "";
+    if (settings.mode === "companion") {
+      reply = await callCompanion(text, agentSelect.value);
+    } else if (settings.mode === "standalone") {
+      reply = await callStandalone(text, agentSelect.value);
+    } else {
+      reply = await callBuiltin(text, agentSelect.value, (partial) => {
+        if (!streamBubble) {
+          wait.remove();
+          streamBubble = document.createElement("div");
+          streamBubble.className = "msg assistant";
+          chatEl.appendChild(streamBubble);
+        }
+        streamBubble.textContent = partial;
+        chatEl.scrollTop = chatEl.scrollHeight;
+      });
+    }
+    if (!streamBubble) {
+      wait.remove();
+      addBubble("assistant", reply || "(no response)", true);
+    } else {
+      streamBubble.textContent = reply || "(no response)";
+      history.push({ role: "assistant", content: reply || "(no response)" });
+      saveHistory(history);
+    }
     speakText(reply);
   } catch (err) {
-    wait.remove();
-    addBubble("system", `Error: ${err.message || err}`);
+    if (!streamBubble) wait.remove();
+    const rawMsg = String((err && err.message) || err || "Unknown error");
+    const friendly =
+      settings.mode === "builtin" && /memory|oom|abort|wasm/i.test(rawMsg)
+        ? `Built-In AI hit a phone memory limit (${rawMsg}). Open Settings and switch to "Kpedenu Lite (SmolLM2-360M)" for lower-RAM phones.`
+        : `Error: ${rawMsg}`;
+    addBubble("system", friendly);
+  } finally {
+    isGenerating = false;
+    sendBtn.disabled = false;
   }
 }
 
@@ -253,6 +442,7 @@ clearBtn.addEventListener("click", () => {
 
 settingsBtn.addEventListener("click", () => {
   modeSelect.value = settings.mode;
+  if (builtinModelSelect) builtinModelSelect.value = settings.builtinModel || DEFAULT_SETTINGS.builtinModel;
   apiBaseInput.value = settings.apiBase;
   modelInput.value = settings.model;
   apiKeyInput.value = settings.apiKey;
@@ -263,9 +453,12 @@ settingsBtn.addEventListener("click", () => {
 });
 closeSettingsBtn.addEventListener("click", () => settingsModal.classList.add("hidden"));
 modeSelect.addEventListener("change", syncModeUI);
-saveSettingsBtn.addEventListener("click", () => {
+saveSettingsBtn.addEventListener("click", async () => {
+  const nextBuiltin = (builtinModelSelect && builtinModelSelect.value) || DEFAULT_SETTINGS.builtinModel;
+  const changedBuiltin = nextBuiltin !== settings.builtinModel;
   settings = {
     mode: modeSelect.value,
+    builtinModel: nextBuiltin,
     apiBase: apiBaseInput.value.trim() || DEFAULT_SETTINGS.apiBase,
     model: modelInput.value.trim() || DEFAULT_SETTINGS.model,
     apiKey: apiKeyInput.value.trim(),
@@ -273,10 +466,61 @@ saveSettingsBtn.addEventListener("click", () => {
     tts: ttsToggle.checked,
   };
   saveSettings(settings);
+  if (changedBuiltin && wllamaInstance) {
+    try { await wllamaInstance.exit(); } catch {}
+    wllamaInstance = null;
+    loadedBuiltinModelId = "";
+  }
   refreshHeader();
   settingsModal.classList.add("hidden");
-  addBubble("system", `Saved settings — mode: ${settings.mode}.`);
+  addBubble(
+    "system",
+    settings.mode === "builtin"
+      ? `Saved — using ${getSelectedBuiltinModel().name} (no API key needed).`
+      : `Saved settings — mode: ${settings.mode}.`
+  );
 });
+
+if (preloadBrainBtn) {
+  preloadBrainBtn.addEventListener("click", async () => {
+    settings.mode = "builtin";
+    if (builtinModelSelect) settings.builtinModel = builtinModelSelect.value;
+    saveSettings(settings);
+    refreshHeader();
+    settingsModal.classList.add("hidden");
+    try {
+      await ensureBuiltinBrain();
+      addBubble("system", `${getSelectedBuiltinModel().name} is downloaded and ready! You can now chat completely offline.`);
+    } catch (err) {
+      addBubble("system", `Could not download Built-In AI: ${(err && err.message) || err}`);
+    }
+  });
+}
+
+if (clearBrainCacheBtn) {
+  clearBrainCacheBtn.addEventListener("click", async () => {
+    try {
+      if (wllamaInstance) {
+        await wllamaInstance.cacheManager.clear();
+        await wllamaInstance.exit();
+        wllamaInstance = null;
+        loadedBuiltinModelId = "";
+      } else {
+        const mod = await import("./vendor/wllama/index.min.js");
+        const tmp = new mod.Wllama(
+          { default: new URL("./vendor/wllama/wllama.wasm", window.location.href).href },
+          { allowOffline: true }
+        );
+        await tmp.cacheManager.clear();
+      }
+      refreshHeader();
+      settingsModal.classList.add("hidden");
+      addBubble("system", "Cleared cached on-device models from phone storage.");
+    } catch (err) {
+      addBubble("system", `Could not clear model cache: ${(err && err.message) || err}`);
+    }
+  });
+}
 
 micBtn.addEventListener("click", () => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
