@@ -65,7 +65,8 @@ document.querySelectorAll(".studio-tab").forEach((tab) => {
 // Smart OS detection for primary CTA & download highlight
 function detectOS() {
   const ua = (navigator.userAgent || "").toLowerCase();
-  if (ua.includes("android")) return { key: "android", label: "Install for Android (1-Tap / APK)" };
+  if (ua.includes("android")) return { key: "android", label: "Download Android .apk (Free)" };
+  if (/iphone|ipad|ipod/.test(ua)) return { key: "ios", label: "Open iPhone / iPad Web App" };
   if (ua.includes("win")) return { key: "windows", label: "Download for Windows (.exe)" };
   if (ua.includes("mac")) return { key: "mac", label: "Download for macOS (.dmg)" };
   if (ua.includes("linux")) return { key: "linux", label: "Download for Linux (.AppImage)" };
@@ -75,7 +76,8 @@ const detected = detectOS();
 const smartBtn = document.getElementById("smartDownloadBtn");
 if (smartBtn) smartBtn.textContent = detected.label;
 if (detected.key) {
-  const card = document.querySelector(`.dl-card[data-os="${detected.key}"]`);
+  const cardKey = detected.key === "ios" ? "android" : detected.key;
+  const card = document.querySelector(`.dl-card[data-os="${cardKey}"]`);
   if (card) card.classList.add("detected");
 }
 
@@ -267,10 +269,16 @@ const OS_GUIDES = {
     note: "Or build a local .AppImage / .deb with: npm --prefix kpedenu-ai/shell run dist",
   },
   android: {
-    title: "Android (1-Tap App & .apk)",
+    title: "Android App (.apk)",
     label: "For developers: build APK locally",
     cmd: "npm --prefix kpedenu-ai/mobile install && npx --prefix kpedenu-ai/mobile cap sync android",
-    note: "Fastest option: tap 'Install Android App in 1 Tap' above to add Kpedenu AI to your Home Screen with zero Android security popups and automatic updates.",
+    note: "Includes Built-In On-Device AI (Qwen2.5-0.5B / SmolLM2-360M) — just download, install the .apk, and start chatting with no API key.",
+  },
+  ios: {
+    title: "iPhone & iPad Web App",
+    label: "iPhone / iPad Safari Tip",
+    cmd: "https://immanuelpromise18-oss.github.io/kpedenu-ai/app/",
+    note: "Open the Web App in Safari, then tap Share (↑) → Add to Home Screen to install Kpedenu AI on your iPhone with Built-In AI (no API key required).",
   },
 };
 
@@ -377,6 +385,7 @@ async function detectDeviceInfo() {
 function detectOsKey() {
   const ua = String(navigator.userAgent || "").toLowerCase();
   if (ua.includes("android")) return "android";
+  if (/iphone|ipad|ipod/.test(ua)) return "ios";
   if (ua.includes("win")) return "windows";
   if (ua.includes("mac")) return "mac";
   return "linux";
@@ -469,28 +478,31 @@ function showUnlockedDownload(osKey, autoTrigger = false) {
   }
 
   const isAndroid = activeOsKey === "android";
+  const isIos = activeOsKey === "ios";
   if (directDownloadWrap && directDownloadLink) {
-    if (liveUrl) {
+    if (liveUrl && !isIos) {
       directDownloadLink.href = liveUrl;
       directDownloadLink.textContent = isAndroid ? "Download Android .apk (v1.0.2)" : `Download ${guide.title}`;
-      directDownloadLink.className = isAndroid ? "btn btn-secondary btn-block" : "btn btn-primary btn-block";
+      directDownloadLink.className = "btn btn-primary btn-block";
       directDownloadWrap.classList.remove("hidden");
     } else {
       directDownloadWrap.classList.add("hidden");
     }
   }
   if (releasePendingNotice) {
-    releasePendingNotice.classList.toggle("hidden", Boolean(liveUrl) || isAndroid);
+    releasePendingNotice.classList.toggle("hidden", Boolean(liveUrl) || isAndroid || isIos);
   }
   if (openMobilePwaWrap && openMobilePwaBtn) {
     openMobilePwaBtn.href = resolveMobilePwaHref();
-    openMobilePwaWrap.classList.toggle("hidden", !isAndroid);
+    openMobilePwaBtn.textContent = isIos ? "Open iPhone / iPad Web App" : "On iPhone? Open Web App Instead";
+    openMobilePwaBtn.className = isIos ? "btn btn-primary btn-block" : "btn btn-secondary btn-block";
+    openMobilePwaWrap.classList.toggle("hidden", !isAndroid && !isIos);
   }
   if (androidEasyGuide) {
     androidEasyGuide.classList.toggle("hidden", !isAndroid);
   }
   if (modalCmdBlock) {
-    modalCmdBlock.classList.toggle("hidden", isAndroid);
+    modalCmdBlock.classList.toggle("hidden", isAndroid || isIos);
   }
 
   if (downloadModalCmdLabel) downloadModalCmdLabel.textContent = guide.label;

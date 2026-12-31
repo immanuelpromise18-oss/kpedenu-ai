@@ -628,6 +628,38 @@ renderInitial();
   }
 })();
 
+// Quietly check GitHub Releases for newer Android APK updates when running inside native Capacitor APK
+(function checkAndroidApkUpdate() {
+  const isNative = Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  if (!isNative) return;
+  const cmpVer = (a, b) => {
+    const pa = String(a || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0) ? 1 : -1;
+    }
+    return 0;
+  };
+  fetch("https://api.github.com/repos/immanuelpromise18-oss/kpedenu-ai/releases/latest", {
+    headers: { Accept: "application/vnd.github+json" },
+  })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((rel) => {
+      if (!rel || !rel.tag_name || cmpVer(rel.tag_name, VERSION) <= 0) return;
+      const apk = (rel.assets || []).find((a) => String((a && a.name) || "").toLowerCase().endsWith(".apk"));
+      if (!apk || !apk.browser_download_url) return;
+      const pill = document.createElement("a");
+      pill.href = apk.browser_download_url;
+      pill.target = "_blank";
+      pill.rel = "noopener noreferrer";
+      pill.textContent = `Update ${rel.tag_name} ready — tap to download APK`;
+      pill.style.cssText =
+        "position:fixed;bottom:76px;left:50%;transform:translateX(-50%);z-index:99;padding:8px 14px;border-radius:999px;border:1px solid rgba(245,158,11,.55);background:#0f131f;color:#fde68a;font-size:12px;font-weight:600;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.5);";
+      document.body.appendChild(pill);
+    })
+    .catch(() => {});
+})();
+
 // Register offline-first Service Worker & non-interrupting update notification
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
