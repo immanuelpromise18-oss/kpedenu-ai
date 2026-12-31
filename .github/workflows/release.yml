@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "22"
       - name: Install Python test deps
-        run: python -m pip install --quiet pytest pillow qrcode
+        run: python -m pip install --quiet pytest pillow qrcode openpyxl
       - name: Run Python Engine Tests
         run: |
           cd engine

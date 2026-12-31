@@ -32,7 +32,7 @@ class TestAgentComputerAndVoice(unittest.TestCase):
             self.assertEqual(events[0].type, "computer.terminal")
 
     def test_live_chromium_frame_capture_offline(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = Path(tmp)
             events: list[Event] = []
 
